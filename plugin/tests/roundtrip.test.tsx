@@ -926,8 +926,19 @@ async function joined($: Engine, world: ReturnType<typeof fakeWorld>) {
 }
 
 const owner = (id: string, text: string) => ({ sessionId: ID, turn: { id }, kind: 'typed', text, prompt: true })
+/** Text the owner typed into a running turn: no prompt of that turn. */
+const typedIn = (id: string, text: string) => ({ sessionId: ID, turn: { id }, kind: 'typed', text })
 const claude = (id: string, text: string) => ({ sessionId: ID, turn: { id }, kind: 'answer', text })
 const start = (id: string) => ({ sessionId: ID, turn: { id }, kind: 'start' })
+
+/** The engine names what the owner attached; an image sent alone is their prompt, with no words. */
+test('anAttachmentAloneIsTheOwnersPrompt', async ($, on) => {
+  const world = fakeWorld(on)
+  await joined($, world)
+  await $.prompt.submit({ ...composer(''), attachments: [{ type: 'image', mediaType: 'image/png', id: 'image-1' }] } as never)
+  await $.turn.start({ text: '', turnId: 't1' })
+  expect(world.take('sync')).toEqual([start('t1'), owner('t1', '')])
+})
 
 test('anOwnerTurnIsSynced', async ($, on) => {
   const world = fakeWorld(on)
@@ -990,7 +1001,7 @@ test('textTypedIntoARunningTurnIsSynced', async ($, on) => {
   await ownerTurn($, 't1', 'first')
   world.take('sync')
   await $.prompt.submit(composer('second', 't1'))
-  expect(world.take('sync')).toEqual([owner('t1', 'second')])
+  expect(world.take('sync')).toEqual([typedIn('t1', 'second')])
   await $.turn.complete({ ...DONE, turnId: 't1', answer: 'Done.' })
   world.take('sync')
   // A voice turn's too.
@@ -999,7 +1010,7 @@ test('textTypedIntoARunningTurnIsSynced', async ($, on) => {
   await $.turn.start({ text: framed(voicePrompt(REQUEST)), turnId: 't2' })
   world.take('sync')
   await $.prompt.submit(composer('third', 't2'))
-  expect(world.take('sync')).toEqual([{ ...owner('t2', 'third'), turn: { id: 't2', request: REQUEST.id } }])
+  expect(world.take('sync')).toEqual([{ ...typedIn('t2', 'third'), turn: { id: 't2', request: REQUEST.id } }])
 })
 
 /** Terminal, ADR 0001 (m): a prompt typed while the final text streams has `turn.start` with no second `prompt.submit`. */
@@ -1023,7 +1034,7 @@ test('aQueuedPromptsTurnIsUnderTheFirstTurnsId', async ($, on) => {
   await $.turn.start({ text: 'second', turnId: 't2' })
   await $.turn.complete({ ...DONE, turnId: 't2', answer: 'Two.' })
   expect(world.take('sync')).toEqual([
-    start('t1'), owner('t1', 'first'), owner('t1', 'second'), claude('t1', 'One.'), claude('t1', 'Two.'),
+    start('t1'), owner('t1', 'first'), typedIn('t1', 'second'), claude('t1', 'One.'), claude('t1', 'Two.'),
   ])
 })
 
@@ -1051,7 +1062,7 @@ test('aRewrittenQueuedPromptFindsItsOwnTurn', async ($, on) => {
   await $.turn.start({ text: 'second, rewritten', turnId: 't2' })
   await $.turn.complete({ ...DONE, turnId: 't2', answer: 'Two.' })
   expect(world.take('sync')).toEqual([
-    start('t1'), owner('t1', 'first'), owner('t1', 'second'), claude('t1', 'One.'), claude('t1', 'Two.'),
+    start('t1'), owner('t1', 'first'), typedIn('t1', 'second'), claude('t1', 'One.'), claude('t1', 'Two.'),
   ])
 })
 
@@ -1139,7 +1150,7 @@ test('aStuckLineDoesNotHoldWhatIsTypedNext', async ($, on) => {
   world.holdSync = null
   release()
   await aMoment()
-  expect(world.take('sync')).toEqual([owner('t1', 'first'), owner('t1', 'second')])
+  expect(world.take('sync')).toEqual([typedIn('t1', 'first'), typedIn('t1', 'second')])
 })
 
 /** An approval ahead of its turn's `start` would take the turn's decision. */

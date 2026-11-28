@@ -196,7 +196,14 @@ test('text typed into a voice turn names its request', () => {
   const tracker = new TurnTracker()
   tracker.submitted(ID)
   tracker.turnStarted('t1', framed(ID), 'voice', 0)
-  assert.deepEqual(tracker.typedInto('t1', 'second'), { turn: { id: 't1', request: ID }, kind: 'typed', text: 'second', prompt: true })
+  assert.deepEqual(tracker.typedInto('t1', 'second'), { turn: { id: 't1', request: ID }, kind: 'typed', text: 'second' })
+})
+
+/** Only a turn the owner started is theirs: what they type into another's does not make its answer theirs. */
+test('text typed into a turn the owner did not start is no prompt of it', () => {
+  const tracker = new TurnTracker()
+  tracker.turnStarted('t1', 'A peer session wrote.', 'other', 0)
+  assert.deepEqual(tracker.typedInto('t1', 'fix the build'), { turn: { id: 't1' }, kind: 'typed', text: 'fix the build' })
 })
 
 test('a spoken reply puts its request on the turn\'s later lines', () => {
@@ -319,7 +326,7 @@ test('a chain of queued prompts keeps the first id', () => {
   tracker.typedInto('t1', 'second')
   tracker.turnCompleted('t1', 'One.', 'answer')
   tracker.turnStarted('t2', 'second', null, 1000)
-  assert.deepEqual(tracker.typedInto('t2', 'third'), { turn: { id: 't1' }, kind: 'typed', text: 'third', prompt: true })
+  assert.deepEqual(tracker.typedInto('t2', 'third'), { turn: { id: 't1' }, kind: 'typed', text: 'third' })
   tracker.turnCompleted('t2', 'Two.', 'answer')
   tracker.turnStarted('t3', 'third', null, 2000)
   assert.deepEqual(tracker.turnCompleted('t3', 'Three.', 'answer').sync?.turn, { id: 't1' })
@@ -344,14 +351,25 @@ test('a typed prompt reaches the app without the reminders a client appended', (
   assert.deepEqual(tracker.turnStarted('t1', `Look at this.\n${REMINDERS}`, 'owner', 0).lines.at(-1), {
     turn: { id: 't1' }, kind: 'typed', text: 'Look at this.', prompt: true,
   })
-  assert.equal(tracker.turnStarted('t2', REMINDERS, 'owner', 1000).lines.at(-1)?.text, '', 'an image alone has no words')
+})
+
+test('a prompt of reminders alone is not the owner\'s', () => {
+  const tracker = new TurnTracker()
+  assert.deepEqual(tracker.turnStarted('t1', REMINDERS, 'owner', 0).lines.at(-1), { turn: { id: 't1' }, kind: 'typed', text: '' })
+})
+
+test('an attachment sent alone is the owner\'s prompt, with no words', () => {
+  const tracker = new TurnTracker()
+  assert.deepEqual(tracker.turnStarted('t1', REMINDERS, 'owner', 0, REMINDERS, true).lines.at(-1), {
+    turn: { id: 't1' }, kind: 'typed', text: '', prompt: true,
+  })
 })
 
 test('a prompt typed into a turn reaches the app without reminders and is still claimed', () => {
   const tracker = new TurnTracker()
   tracker.turnStarted('t1', 'first', 'owner', 0)
   const entered = `yes\n${REMINDERS}`
-  assert.deepEqual(tracker.typedInto('t1', entered), { turn: { id: 't1' }, kind: 'typed', text: 'yes', prompt: true })
+  assert.deepEqual(tracker.typedInto('t1', entered), { turn: { id: 't1' }, kind: 'typed', text: 'yes' })
   tracker.turnCompleted('t1', 'Done.', 'answer')
   assert.deepEqual(tracker.turnStarted('t2', entered, null, 1000).lines, [], 'its own turn goes under t1')
 })

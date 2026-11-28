@@ -740,7 +740,7 @@ public actor Bridge: Router {
   /// seeded without one stays silent (ADR 0001 (b), (n)); an update chimes.
   private func opensLine(_ line: VoiceLine) async -> Bool {
     guard let session = line.session,
-      line.kind.answers || [.claude, .asking, .approval].contains(line.kind)
+      line.kind.answers || [.typedAnswer, .asking, .approval].contains(line.kind)
     else { return false }
     let target = await registry.target
     return session == target && continuity[session].lines.contains { $0.speaker == .owner }
@@ -977,12 +977,15 @@ public actor Bridge: Router {
     }
     if admitted, body.kind == .answer, continuity.isPrompted(body.turn, in: id),
       machine.phase != .off, await registry.target == id,
-      let line = AnswerShaper.synced(body.text ?? "", kind: .answer, label: row.label, session: id)
+      let line = AnswerShaper.synced(
+        body.text ?? "", kind: .answer, label: row.label, session: id, isSaid: true)
     {
       summaries.turnArrived(in: id)
       return await say(line)
     }
-    guard admitted, await addSynced(body.text ?? "", kind: body.kind, of: row) else {
+    guard admitted,
+      await addSynced(body.text ?? "", kind: body.kind, isPrompt: body.prompt == true, of: row)
+    else {
       save()  // the turn's decision persists, a `start`'s included
       return
     }
@@ -1001,9 +1004,14 @@ public actor Bridge: Router {
   /// a summary that failed is asked for by itself again. False, and nothing saved, when it has
   /// nothing to say.
   @discardableResult
-  private func addSynced(_ text: String, kind: SyncKind, of row: SessionRow) async -> Bool {
+  private func addSynced(
+    _ text: String, kind: SyncKind, isPrompt: Bool = false, of row: SessionRow
+  ) async -> Bool {
     let id = row.sessionId
-    guard let line = AnswerShaper.synced(text, kind: kind, label: row.label, session: id) else {
+    guard
+      let line = AnswerShaper.synced(
+        text, kind: kind, label: row.label, session: id, isPrompt: isPrompt)
+    else {
       return false
     }
     record(line.kind == .typed ? .owner : .claude, line.text, in: id)

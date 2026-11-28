@@ -192,7 +192,9 @@ the redactor runs on it. The label `[TYPED]` is put on by the app when a mod say
 yours. The mod says so for a prompt whose origin is `composer`, text typed into a running turn
 included, and for an answer to Claude's question that did not come by voice; a prompt typed in the
 Claude desktop app arrives as `composer` too ([ADR 0001 (m)](docs/adr/0001-platform-findings.md)).
-The `<system-reminder>` blocks a client appends to a prompt are left out of the line. A prompt of another origin, from another
+Whole `<system-reminder>` blocks a client appends to a prompt, in the form the desktop app writes
+them, are left out of the line; a block in another form, nested in another or left open, stays in,
+in part or whole, and is redacted like the rest. A prompt of another origin, from another
 agent, a plugin, a schedule or a host, is not recorded as yours, though Claude's answer to it is.
 That `bridge` is Remote Control is the type's wording and was not observed; if it arrives as
 `composer` it is recorded as yours. "At the keyboard" in these lines is the mod's wording, not

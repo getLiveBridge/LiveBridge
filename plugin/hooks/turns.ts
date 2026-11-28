@@ -188,33 +188,36 @@ export class TurnTracker {
    * does not say whether it folds in or gets a turn of its own later (ADR 0001, item m), so it is
    * remembered as `entered`, what a hook left of it and what that turn's start will hold, until a
    * turn claims it. The line holds the owner's words only, without the reminders a client
-   * appended; with none it is still posted, as the pause decides on it.
+   * appended; with none it is still posted, as the pause decides on it. It is no prompt of that
+   * turn: a turn the owner started has its own, and one they did not start stays not theirs.
    */
   typedInto(turnId: string, text: string, entered = text): SyncLine {
     const turn = refOf(this.#turn?.turnId === turnId ? this.#turn : { id: null, isVoice: false, turnId, linesUnder: turnId })
     this.#typed.push({ text: entered, turnId: turn.id })
-    return { turn, kind: 'typed', text: withoutReminders(text), prompt: true }
+    return { turn, kind: 'typed', text: withoutReminders(text) }
   }
 
   /**
    * A main-loop turn started at `now` (ms): the lines it opens with. Every turn opens with a
    * `start`, which takes its decision, and an owner's turn with its prompt after that. `text` is
-   * `turn.start`'s, which names the voice request; `prompt` is `prompt.submit`'s, what was typed.
+   * `turn.start`'s, which names the voice request; `prompt` is `prompt.submit`'s, what was typed,
+   * and `isAttached` whether it carried an image or another item. It is the owner's prompt when
+   * they sent words of their own, left after the reminders, or an attachment.
    * `origin` is null when no `prompt.submit` came first: so starts the turn of a prompt typed into
    * the turn before it, whose lines stay under that id and which has that turn's decision.
    * `isLost`: a turn was still held, so it ended where the tracker could not follow it: neither its
    * lines nor its answer went to the app.
    */
   turnStarted(
-    turnId: string, text: string, origin: TurnOrigin | null, now: number, prompt = text,
+    turnId: string, text: string, origin: TurnOrigin | null, now: number, prompt = text, isAttached = false,
   ): { lines: SyncLine[]; isLost: boolean } {
     const isLost = this.#turn !== null
     this.#turn = null
     this.#prompts = []
-    return { lines: this.#open(turnId, text, origin, now, prompt), isLost }
+    return { lines: this.#open(turnId, text, origin, now, prompt, isAttached), isLost }
   }
 
-  #open(turnId: string, text: string, origin: TurnOrigin | null, now: number, prompt: string): SyncLine[] {
+  #open(turnId: string, text: string, origin: TurnOrigin | null, now: number, prompt: string, isAttached: boolean): SyncLine[] {
     const opened = (turn: Tracked): SyncLine[] => {
       this.#turn = { ...turn, turnId, linesUnder: turnId }
       return [{ turn: refOf(this.#turn), kind: 'start' }]
@@ -239,7 +242,9 @@ export class TurnTracker {
     }
     this.#followUp = null
     const lines = opened({ id: null, isVoice: false })
-    return origin === 'owner' ? [...lines, { turn: { id: turnId }, kind: 'typed', text: withoutReminders(prompt), prompt: true }] : lines
+    if (origin !== 'owner') return lines
+    const words = withoutReminders(prompt)
+    return [...lines, { turn: { id: turnId }, kind: 'typed', text: words, ...((words !== '' || isAttached) && { prompt: true as const }) }]
   }
 
   /**

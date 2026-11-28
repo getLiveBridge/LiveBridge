@@ -148,8 +148,9 @@ public struct SyncBody: Codable, Sendable, Equatable {
   public var turn: TurnRef
   public var kind: SyncKind
   public var text: String?
-  /// On a `typed` line: the owner typed it as a prompt, the turn's own or one typed into a
-  /// running turn. Absent on an answer given at the keyboard, and from an older mod.
+  /// On the `typed` line a turn opens with: it is the owner's prompt, their words or an
+  /// attachment alone (then with empty `text`). Absent on text typed into a running turn, on an
+  /// answer given at the keyboard, and from an older mod.
   public var prompt: Bool?
 }
 

@@ -3506,19 +3506,19 @@ struct BridgeTests {
     #expect(await bridge.status.unheard == 1)
   }
 
-  /// An image sent alone reaches the app as a typed line with no words: nothing is kept of it, and
-  /// Claude's answer to it opens the line all the same.
+  /// An image sent alone reaches the app as the owner's prompt with no words: it is kept as a
+  /// turn of theirs, so Claude's answer to it opens the line in a conversation with nothing else.
   @Test func anAnswerToAnImageAloneOpensTheLine() async throws {
     try await join(a, "Alpha")
     await bridge.perform(.start)
-    try await sync(a, turn: "turn-0", "Fix the build.")
     try await sync(a, "")
-    #expect(await lines() == ["You: [TYPED] Alpha: Fix the build."])
+    #expect(await lines() == ["You: [TYPED] Alpha: \(AnswerShaper.typedAttachmentOnly)"])
     try await sync(a, kind: .answer, "The screenshot shows a failed build.")
     #expect(await eventually { await voice.opens.count == 1 })
   }
 
-  /// On the open line about its session, Claude's answer to a typed turn is said at once.
+  /// On the open line about its session, Claude's answer to a typed turn is said at once, tagged
+  /// as a result, the tag the voice says.
   @Test func anAnswerToATypedTurnIsSaidOnTheOpenLine() async throws {
     await live()
     await bridge.audioEvent(.speechEnded)
@@ -3526,7 +3526,7 @@ struct BridgeTests {
     try await sync(a, turn: "turn-2", "Fix the build.")
     try await sync(a, turn: "turn-2", kind: .answer, "The build is fixed.")
     #expect(
-      await eventually { await voice.spoken.last == "[CLAUDE] Alpha: The build is fixed." })
+      await eventually { await voice.spoken.last == "[RESULT] Alpha: The build is fixed." })
   }
 
   /// Claude's answer to a turn the owner typed nothing into (a peer's message, a background
@@ -3617,9 +3617,13 @@ struct BridgeTests {
       "Done. key sk-abcdefghijklmnopqrst\n```\nlet code = 1\n```\n| a | b |\n"
         + String(repeating: "More detail here. ", count: 300))
     try await sync(a, turn: "turn-2", kind: .answer, "```\nlet only = 1\n```")
-    let claude = { await voice.spoken.filter { $0.hasPrefix("[CLAUDE]") } }
-    #expect(await eventually { await claude().count == 2 })
-    let added = await voice.added + claude()
+    let said = {
+      await voice.spoken.filter {
+        $0.hasPrefix("[RESULT] Alpha: ") && $0 != "[RESULT] Alpha: Done."
+      }
+    }
+    #expect(await eventually { await said().count == 2 })
+    let added = await voice.added + said()
     #expect(added.count == 3)
     for line in added {
       #expect(line.count <= AnswerShaper.maxCharacters && !line.contains("\n"))
@@ -3627,7 +3631,7 @@ struct BridgeTests {
       #expect(!line.contains("let ") && !line.contains("| a |"))
     }
     #expect(added[0].hasPrefix("[TYPED] Alpha: "))
-    #expect(added[1].hasPrefix("[CLAUDE] Alpha: Done."))
+    #expect(added[1].hasPrefix("[RESULT] Alpha: Done."))
     #expect(added[2].contains("code or a table only"))
   }
 

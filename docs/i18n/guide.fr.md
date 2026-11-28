@@ -215,14 +215,17 @@ se connecte :
 - Elle reçoit ce que vous tapez. Tant qu'une session est rejointe, ce que vous y tapez et la réponse
   finale de Claude à chaque tour qui n'était pas une demande vocale vont dans la conversation de
   cette session avec la voix, comme contexte ([les limites de ceci](known-limitations.fr.md)). Ce que
-  vous tapez ne fait pas sonner de carillon et n'ouvre pas une ligne fermée. La réponse de Claude à un
-  prompt que vous avez tapé, dans la session cible et pendant l'appel, est dite comme un résultat :
-  elle ouvre une ligne fermée, ou elle est dite sur la ligne ouverte sur cette session ; la réponse à
-  un tour sans prompt, comme le message d'une autre session, reste du contexte, même si vous y avez
-  répondu au clavier à une question de Claude. Les blocs
-  `<system-reminder>` qu'un client ajoute à ce que vous envoyez, comme les notes de l'application de
-  bureau sur les sessions annexes, ne sont pas vos mots et sont retirés ; une image envoyée seule ne
-  laisse rien à garder. Une ligne ouverte les reçoit
+  vous tapez ne fait pas sonner de carillon et n'ouvre pas une ligne fermée.
+  La réponse de Claude à un prompt que vous avez envoyé, dans la session cible et pendant l'appel,
+  est dite comme un résultat : elle ouvre une ligne fermée, ou elle est dite sur la ligne ouverte
+  sur cette session. Un prompt que vous avez envoyé est celui qui commence un tour avec vos mots,
+  ou avec une image ou un fichier seuls. Toute autre réponse reste du contexte : celle d'un tour
+  que vous n'avez pas commencé, comme le message d'une autre session, même si vous y avez tapé
+  quelque chose ou répondu au clavier à une question de Claude, et aussi la réponse de Claude à ce que vous y avez tapé ; de même pour celle de tout tour pendant que l'appel est arrêté ou en pause. Un bloc `<system-reminder>` qu'un client ajoute à ce que vous
+  envoyez, comme les notes de l'application de bureau sur les sessions annexes, ne contient pas
+  vos mots et est retiré s'il est entier et dans la forme qu'écrit l'application de bureau ; un
+  bloc sous une autre forme reste, et un prompt fait de ces seuls blocs n'est pas le vôtre.
+  Une ligne ouverte les reçoit
   aussitôt ; une ligne ouverte plus tard en est alimentée. Une réponse vocale qu'une demande plus
   récente a supplantée n'est pas dite, mais elle est gardée et ajoutée de la même façon. Le texte de
   Claude en milieu de tour n'est pas synchronisé, sauf ce qu'il a écrit juste avant une question ou

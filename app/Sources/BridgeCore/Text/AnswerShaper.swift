@@ -25,19 +25,31 @@ public enum AnswerShaper {
   static let codeOnly = "the answer is code or a table only; it is in the session."
   /// The owner's counterpart: what stands in for typed text that is code or tables only.
   static let typedCodeOnly = "the owner typed code or a table only; it is in the session."
+  /// What stands in for a prompt of the owner's with no words: an image or a file sent alone.
+  static let typedAttachmentOnly =
+    "the owner sent an image or a file with no words; it is in the session."
 
   /// A line of a turn, as context: the owner's typed text (`[TYPED]`), or Claude's final answer or
-  /// the mod's report (`[CLAUDE]`), shaped like any answer. Nil for a `start`, and for text with
-  /// nothing to say: an empty one. Code or tables only is a short sentence saying so.
+  /// the mod's report (`[CLAUDE]`), shaped like any answer. `isSaid`: Claude's answer to the
+  /// owner's prompt, to be said (`.typedAnswer`). Nil for a `start`, and for text with nothing to
+  /// say: an empty one, but for the owner's prompt (`isPrompt`), which is then an attachment alone.
+  /// Code or tables only is a short sentence saying so.
   public static func synced(
-    _ text: String, kind: SyncKind, label: String, session: SessionID
+    _ text: String, kind: SyncKind, label: String, session: SessionID, isPrompt: Bool = false,
+    isSaid: Bool = false
   ) -> VoiceLine? {
-    guard kind != .start, !text.allSatisfy(\.isWhitespace) else { return nil }
+    guard kind != .start else { return nil }
+    if text.allSatisfy(\.isWhitespace) {
+      guard kind == .typed, isPrompt else { return nil }
+      return line(.typed, label: label, body: typedAttachmentOnly, session: session)
+    }
     let prose = prose(text)
     let isCodeOnly = prose.allSatisfy(\.isWhitespace)
     return kind == .typed
       ? line(.typed, label: label, body: isCodeOnly ? typedCodeOnly : prose, session: session)
-      : line(.claude, label: label, body: isCodeOnly ? codeOnly : prose, session: session)
+      : line(
+        isSaid ? .typedAnswer : .claude, label: label, body: isCodeOnly ? codeOnly : prose,
+        session: session)
   }
 
   /// `text` without its fenced code blocks and table rows, its lines joined by spaces.

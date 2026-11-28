@@ -8,16 +8,18 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
-- Claude's answer to a prompt you typed or pasted into the target session is said as a result is,
-  while the call is on: it opens a closed line, or is said on the open line. Before, it went to the
-  voice only as context, with no chime and no notice. What you type still opens nothing, and the
-  answer to a turn without your prompt, such as another session's message, stays context, also when
-  you answered a question of Claude's in it at the keyboard.
+- Claude's answer to a prompt you sent in the target session, your words or an image or a file
+  alone, is said as a result is, while the call is on: it opens a closed line, or is said on the
+  open line. Before, it went to the voice only as context, with no chime and no notice. What you
+  type still opens nothing, and the answer to a turn you did not start, such as another session's
+  message, stays context, also when you typed into it or answered a question of Claude's in it at
+  the keyboard.
 
 ### Fixed
 
 - The `<system-reminder>` blocks the Claude desktop app appends to what you send (its notes on side
-  sessions, with their ids and reports) no longer reach the voice as your words.
+  sessions, with their ids and reports) no longer reach the voice as your words, and a prompt of
+  them alone is not taken for yours.
 - The conversation shows the words you said before a handoff above its Task line. A line you
   were still saying when the voice handed off was written only when it ended, so it showed
   below the task it led to.
