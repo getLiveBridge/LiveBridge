@@ -194,8 +194,17 @@ the switch here asks.
   Code; LiveBridge never answers it for you.
 - It is given what you type. While a session is joined, what you type in it and Claude's final
   answer to each turn that was not a voice request go into that session's conversation with the
-  voice, as context: they never chime and do not open a closed line ([the limits on
-  this](known-limitations.md)). A line that is open gets them at once; a line opened later is seeded
+  voice, as context ([the limits on this](known-limitations.md)). What you type never chimes and
+  does not open a closed line.
+  Claude's answer to a prompt you sent, in the target while the call is on, is said as a result
+  is: it opens a closed line, or is said on the line open about that session. A prompt you sent is
+  one that starts a turn with your words, or with an image or a file alone. Any other answer stays
+  context: the answer to a turn you did not start, such as another session's message, also when
+  you typed into it or answered a question of Claude's in it at the keyboard, and so does Claude's answer to what you typed into it; the answer to any turn while the call is stopped or paused does too. A `<system-reminder>` block a client appends to
+  what you send, such as the desktop app's notes on side sessions, is not your words and is left
+  out when it is whole and in the form the desktop app writes; a block in another form stays in,
+  and a prompt of such blocks alone is not yours.
+  A line that is open gets them at once; a line opened later is seeded
   with them. A voice answer that a newer request superseded is not said but is kept and added the
   same way. Claude's text in the middle of a turn is not synced, except what it wrote just before a
   question or a permission prompt, which goes with that; subagents and tool output are not synced. A
