@@ -6,7 +6,7 @@ prose above the trail marker.
 
 ## Now
 
-0.6.6 is out: Settings opens in front of other apps' windows. See the
+0.6.7 is out: Claude's answer to a prompt you send is said. See the
 [changelog](../CHANGELOG.md) for the release history. A short demo recording is next.
 
 ## Next
