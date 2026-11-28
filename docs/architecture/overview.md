@@ -88,8 +88,9 @@ microphone or Claude:
   covers from here, and words past it stay as the start of that speaker's next line: the owner's
   next sentence can start seconds before the last one's final text. A delta names only a role, so
   words that do not match the final text cannot be told apart and all go, until that speaker's next
-  words. Growing words are never saved and never seed the voice, and any close of the line ends
-  them, so a line that closes before its final text leaves nothing. A reply cut off with no final
+  words. Growing words are saved only when a handoff takes them (`HandoffSpeech`), and any close
+  of the line ends them, so a line that closes before its final text leaves only what a handoff
+  took. A reply cut off with no final
   text, if codex does that, would stay below the owner's line and join the next reply until a final
   text. So the menu is as late as codex's deltas, not its final text
   ([ADR 0001 (r)](../adr/0001-platform-findings.md)).
@@ -97,8 +98,10 @@ microphone or Claude:
   in the next request's transcript: every finished line, then the lines still being said. codex's
   own `active_transcript` leaves out lines it moved into its thread past 4 KiB
   ([ADR 0001 (b)](../adr/0001-platform-findings.md)), so it is not read. A line a request took
-  midway adds only its words past that part when it ends. A muted handoff takes nothing; a new
-  call starts empty.
+  midway adds only its words past that part when it ends, however many handoffs took parts of it.
+  The conversation and the menu follow the same split: a handoff writes the words said since the
+  last one above its task, and from then on the menu's growing line and the line's end leave them
+  out. A muted handoff takes nothing; a new call starts empty.
 - `RealtimeSession`: one ephemeral, read-only codex thread per realtime session; it refuses to go
   on unless codex reports every MCP server disabled, interrupts every codex turn and declines
   every request codex sends.
@@ -158,9 +161,15 @@ background ones by the request marker on the prompt's last line and by the `prom
 origin. It posts every other main-loop turn to the app as synced lines (`POST /v1/sync`; a
 background turn inside the follow-up window posts its answer as an update instead): the
 owner's prompt at the turn's start, but only when its origin is `composer`, the only kind taken
-to be a person typing ([ADR 0001](../adr/0001-platform-findings.md), item m): observed in a
-terminal, **inferred and not observed in the desktop app**, so a prompt typed there may arrive as
-`sdk` and go unrecorded with no gap marked. Another kind is not the owner's, and its answer is
+to be a person typing ([ADR 0001](../adr/0001-platform-findings.md), item m), observed in a
+terminal and in the desktop app, its text without the whole `<system-reminder>…</system-reminder>`
+blocks a client appends (exactly those two tags, in lower case; a block nested in another or left
+open stays in, in part or whole). The line is the owner's prompt (`prompt`) when words of theirs
+are left or the engine names an attachment (`attachments`), so a prompt of reminders alone is
+not; text the owner types into a running turn is their line under that turn, never its prompt,
+and when it gets a turn of its own, that turn's lines go under the first one too, so its answer is
+said only when the first turn was the owner's.
+Another kind is not the owner's, and its answer is
 Claude's; that `bridge` is Remote Control is the type's wording, not observed. Claude's final answer
 goes at the turn's end.
 Hooks post in the order they ran, in a queue of their own beside the poll's, and wait for it at
@@ -198,7 +207,7 @@ that both test suites parse.
 | `GET /v1/next?sessionId=` | the status and at most one piece of work: a request, a reply to Claude's question (`forRequest` names the request the turn's answer now belongs to), a context ask, or a model check (`checkModel`: `id`, `model`), sent only to a session whose join said `writesSummaries` |
 | `POST /v1/answer` | `id`, `status` (`ok`, `failed`, `question`, `update`), `text`, `reason` |
 | `POST /v1/activity` | `idle`, `working` or `approval`; `question` with `approval` is what Claude asks the owner in a main-loop turn (none: a permission prompt), `text` what Claude wrote in the step that pauses, `turn` the main-loop turn it belongs to: `{ id, request? }`, `request` being the voice request the turn's answer belongs to; absent between turns and from a released mod |
-| `POST /v1/sync` | `sessionId`, `turn`, `kind` and `text`: a line of a main-loop turn. A voice turn posts its `start`, what is typed into it and the mod's lines; its answer goes by `/v1/answer`. `kind`: `start` takes the turn's decision and has no `text`; `typed` is the owner's words and alone refuses a turn; `answer` is Claude's final answer; `report` is the mod's own line |
+| `POST /v1/sync` | `sessionId`, `turn`, `kind` and `text`: a line of a main-loop turn. A voice turn posts its `start`, what is typed into it and the mod's lines; its answer goes by `/v1/answer`. `kind`: `start` takes the turn's decision and has no `text`; `typed` is the owner's words and alone refuses a turn; `answer` is Claude's final answer, which the app says as a result (tagged `[RESULT]`, which the voice says, and not `[CLAUDE]`, which it keeps as context) when the turn has the owner's prompt, the session is the target and the call is on; `report` is the mod's own line. `prompt: true` marks the `typed` line a turn opens with when it is the owner's prompt: their words, or an attachment alone, whose line the app keeps as a sentence saying so; text typed into a running turn and an answer at the keyboard have none |
 | `POST /v1/limits` | `sessionId`, `windows`: Claude's usage windows as one joined session read them, each `kind`, `percentUsed` and `resetsAt?`; from a session the app does not know it is ignored |
 | `POST /v1/context` | the session's summary, which the app redacts and cuts ([the summary](#what-the-model-reads)). A post that echoes an ask's number (a current app with a current mod) is taken only by the open ask with that number; one that finds no ask open is ignored. Without a number, from an older mod, one the app asked for before the latest gap or forget is ignored, also after a second ask, which joins the stale one; one nobody asked for cannot be dated and is taken, so it can clear a *paused* mark across a refused turn. That is an older mod's `/live context`, and from an older mod since 0.4.2, which sends a summary only when asked, the reply to a second ask (a press or a line opening) that came after a poll took the first and before that summary landed, as that summary closed the ask. A mod of this release that noted a gap the app has not heard of joins again with `missed` before it posts, and posts nothing while it cannot, so the app ignores a summary written across that gap as stale |
 | `POST /v1/model-check` | `sessionId`, `id`, `ok`, `reason?`, `error?`: the result of Settings' check of a custom summary model, which goes to the target if its mod writes summaries, else to the latest joined session whose mod does. Only a result under that session's id and the check's `id` is taken; the first poll with that session's id is handed the check, whether or not it is that session's mod ([SECURITY.md](../../SECURITY.md)). None within 20 s, or that session's drop, is no answer. The app writes its own sentence from `reason`, an `api-error` kind being shown only if the engine documents it |
@@ -361,7 +370,8 @@ sound, [ADR 0001 (s)](../adr/0001-platform-findings.md)); when either was, the b
 both are silent and then a grace of 0.8 s. The window then ends and the silence rule closes the
 line. A window that passes with no result closes the line once it is silent; when the result comes,
 it opens the line again, as below. A question or an approval notice of the session the open line is
-about goes the same way, whoever started the turn, and ends no wait for a result; another session's
+about goes the same way, whoever started the turn, and so does Claude's answer to a prompt the owner
+sent in it when it is the target; none of them ends a wait for a result; another session's
 is added as context unless that session was handed a request. A line with no handoff waiting keeps
 the plain silence rule, so an exchange that sends nothing to Claude costs no more than before. codex
 has no request that makes the v3 voice respond, so whether it says the speakable text at once is the
@@ -429,8 +439,9 @@ sequenceDiagram
 
 ### A result while the line is closed
 
-An answer, a question or an approval notice from the target (its result, failure or question, or a
-question Claude asks or a permission prompt it waits on while it works) opens the closed line when
+An answer, a question or an approval notice from the target (its result, failure or question,
+Claude's answer to a prompt the owner sent, or a question Claude asks or a permission prompt it
+waits on while it works) opens the closed line when
 the target's conversation holds a turn of the owner's; a line seeded without one stays silent ([ADR
 0001](../adr/0001-platform-findings.md) (b)). The bridge decides this from the registry's target and
 the conversation, and passes it with the delivery. The new realtime session is seeded with the

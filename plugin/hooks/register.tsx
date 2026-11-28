@@ -51,7 +51,7 @@ let tracker = new TurnTracker()
  * The `prompt.submit` that will start the next turn: its origin, and what was typed, as a slash
  * command's `turn.start` holds its expansion.
  */
-let lastSubmit: { origin: TurnOrigin; text: string } | null = null
+let lastSubmit: { origin: TurnOrigin; text: string; isAttached: boolean } | null = null
 /** When a surface last asked for the band while this session was joined. */
 let drawnAt = 0
 /** Answers the question Claude asked in the running turn with the owner's spoken reply, while it is open. */
@@ -567,7 +567,7 @@ export const register: Register = on => {
   // The hooks at sites that can refuse only observe: one that fails lets the event go on.
   on('prompt.submit', async ($, e, next) => {
     const origin = originOf(e.origin, PLUGIN_NAME, e.isMeta)
-    if (e.turnId === undefined) lastSubmit = { origin, text: e.text }
+    if (e.turnId === undefined) lastSubmit = { origin, text: e.text, isAttached: (e.attachments?.length ?? 0) > 0 }
     const entered = await next(e)
     if (e.turnId === undefined && entered.drop !== undefined) lastSubmit = null
     // Whether it folds in or gets a turn of its own, it goes to the app now, under the running turn.
@@ -590,7 +590,7 @@ export const register: Register = on => {
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
-      const { lines, isLost } = tracker.turnStarted(e.turnId, e.text, lastSubmit?.origin ?? null, await $.clock.now(), lastSubmit?.text)
+      const { lines, isLost } = tracker.turnStarted(e.turnId, e.text, lastSubmit?.origin ?? null, await $.clock.now(), lastSubmit?.text, lastSubmit?.isAttached)
       if (isLost) noteGap()
       lastSubmit = null
       const turn = tracker.current

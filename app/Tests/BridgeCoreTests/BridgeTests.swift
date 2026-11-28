@@ -239,16 +239,17 @@ struct BridgeTests {
 
   func setPause(_ on: Bool) { pause.withLock { $0 = on } }
 
-  /// A line of a turn, as the mod posts it.
+  /// A line of a turn, as the mod posts it; a `typed` line is a prompt unless `prompt` says not.
   @discardableResult
   func sync(
     _ id: SessionID, turn: String = "turn-1", request: RequestID? = nil, kind: SyncKind = .typed,
-    _ text: String? = nil
+    prompt: Bool = true, _ text: String? = nil
   ) async throws -> HTTPResponse {
     try await post(
       "/v1/sync",
       SyncBody(
-        sessionId: id, turn: TurnRef(id: turn, request: request), kind: kind, text: text))
+        sessionId: id, turn: TurnRef(id: turn, request: request), kind: kind, text: text,
+        prompt: kind == .typed && prompt ? true : nil))
   }
 
   /// The conversations as saved, which a restarted app reads.
@@ -698,6 +699,88 @@ struct BridgeTests {
     expected.transcript = [Utterance(role: .user, text: ", please.")]
     #expect(try await eventually { try await registry.poll(a) == .request(expected) })
   }
+
+  /// The conversation keeps the order things were said in: the words said before a handoff show
+  /// above its task, and the line's final text adds only the words said after it.
+  @Test func wordsSaidBeforeAHandoffShowAboveItsTask() async throws {
+    await live()
+    voice.emit(.userSpeaking(" Check the build."))
+    voice.emit(.handoff(request(1)))
+    #expect(try await eventually { try await registry.poll(a) != nil })
+    voice.emit(.userSpeaking(" And the tests."))
+    voice.emit(.userUtterance("Check the build. And the tests."))
+    #expect(
+      await eventually {
+        await lines() == [
+          "You: Check the build.", "Task: Example request 1", "You: And the tests.",
+        ]
+      })
+  }
+
+  /// A line handed off twice adds, at each handoff and at its end, only the words since the last:
+  /// to the requests and to the conversation alike.
+  @Test func aLineHandedOffTwiceIsSaidOnce() async throws {
+    await live()
+    voice.emit(.userSpeaking(" Check the build."))
+    try await handOff(1, saying: ["Check the build."])
+    voice.emit(.userSpeaking(" And the tests."))
+    try await handOff(2, saying: ["And the tests."])
+    voice.emit(.userSpeaking(" And lint."))
+    voice.emit(.userUtterance("Check the build. And the tests. And lint."))
+    try await handOff(3, saying: ["And lint."])
+    #expect(
+      await spoken() == [
+        "You: Check the build.", "Task: Example request 1", "You: And the tests.",
+        "Task: Example request 2", "You: And lint.", "Task: Example request 3",
+      ])
+  }
+
+  /// The next sentence can start before the last one's final text: after a handoff its words stay
+  /// in the menu and reach the next request.
+  @Test func aSentenceStartedAfterAHandoffIsKept() async throws {
+    await live()
+    voice.emit(.userSpeaking(" A one."))
+    try await handOff(1, saying: ["A one."])
+    voice.emit(.userSpeaking(" B two"))
+    voice.emit(.userUtterance("A one."))
+    #expect(
+      await eventually {
+        await spoken() == ["You: A one.", "Task: Example request 1", "You: B two"]
+      })
+    try await handOff(2, saying: ["B two"])
+  }
+
+  /// A handoff can take the start of the next sentence with the last one: that sentence's final
+  /// text then adds only its words past that start.
+  @Test func aSentenceStartedBeforeAHandoffIsNotSaidAgain() async throws {
+    await live()
+    voice.emit(.userSpeaking(" A one."))
+    voice.emit(.userSpeaking(" B two"))
+    try await handOff(1, saying: ["A one. B two"])
+    voice.emit(.userUtterance("A one."))
+    voice.emit(.userSpeaking(" three."))
+    voice.emit(.userUtterance("B two three."))
+    try await handOff(2, saying: ["three."])
+    #expect(
+      await spoken() == [
+        "You: A one. B two", "Task: Example request 1", "You: three.", "Task: Example request 2",
+      ])
+  }
+
+  /// Hands off request `n`, checks that it reaches Alpha carrying `saying` as the owner's, and
+  /// answers it.
+  func handOff(_ n: Int, saying: [String]) async throws {
+    voice.emit(.handoff(request(n)))
+    var expected = request(n)
+    expected.transcript = saying.map { Utterance(role: .user, text: $0) }
+    #expect(try await eventually { try await registry.poll(a) == .request(expected) })
+    try await post(
+      "/v1/answer",
+      AnswerBody(sessionId: a, id: request(n).id, status: .ok, text: "Done.", reason: nil))
+  }
+
+  /// The menu's conversation without Claude's answers.
+  func spoken() async -> [String] { await lines().filter { !$0.hasPrefix("Claude:") } }
 
   /// While muted the owner cannot speak, so a handoff then is the voice's own, made from lines
   /// it was given: it reaches no session, and the voice is told it did not.
@@ -3410,6 +3493,77 @@ struct BridgeTests {
       ])
   }
 
+  /// What the owner types opens nothing; Claude's answer to it opens the closed line about the
+  /// target, as a result does.
+  @Test func anAnswerToATypedTurnOpensTheLine() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    try await sync(a, "Fix the build.")
+    #expect(await voice.opens.isEmpty)
+    try await sync(a, kind: .answer, "The build is fixed.")
+    #expect(await eventually { await voice.opens.count == 1 })
+    #expect(await !audio.calls.contains("chime"))
+    #expect(await bridge.status.unheard == 1)
+  }
+
+  /// An image sent alone reaches the app as the owner's prompt with no words: it is kept as a
+  /// turn of theirs, so Claude's answer to it opens the line in a conversation with nothing else.
+  @Test func anAnswerToAnImageAloneOpensTheLine() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    try await sync(a, "")
+    #expect(await lines() == ["You: [TYPED] Alpha: \(AnswerShaper.typedAttachmentOnly)"])
+    try await sync(a, kind: .answer, "The screenshot shows a failed build.")
+    #expect(await eventually { await voice.opens.count == 1 })
+  }
+
+  /// On the open line about its session, Claude's answer to a typed turn is said at once, tagged
+  /// as a result, the tag the voice says.
+  @Test func anAnswerToATypedTurnIsSaidOnTheOpenLine() async throws {
+    await live()
+    await bridge.audioEvent(.speechEnded)
+    try await answerFirstRequest()  // the line awaits nothing of Alpha's now
+    try await sync(a, turn: "turn-2", "Fix the build.")
+    try await sync(a, turn: "turn-2", kind: .answer, "The build is fixed.")
+    #expect(
+      await eventually { await voice.spoken.last == "[RESULT] Alpha: The build is fixed." })
+  }
+
+  /// Claude's answer to a turn the owner typed nothing into (a peer's message, a background
+  /// report) stays context, even in the target.
+  @Test func anAnswerToATurnNobodyTypedStaysContext() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    try await sync(a, "Fix the build.")
+    try await sync(a, turn: "turn-2", kind: .start)
+    try await sync(a, turn: "turn-2", kind: .answer, "A peer session wrote; noted.")
+    #expect(await voice.opens.isEmpty)
+    #expect(await !audio.calls.contains("chime"))
+  }
+
+  /// An answer given at the keyboard to Claude's question is no prompt: the answer to a turn that
+  /// holds only that, such as another session's message, stays context.
+  @Test func anAnswerToATurnWithOnlyAKeyboardAnswerStaysContext() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    try await sync(a, turn: "turn-2", kind: .start)
+    try await sync(a, turn: "turn-2", prompt: false, "You answered at the keyboard: Yes")
+    try await sync(a, turn: "turn-2", kind: .answer, "The night work is lined up.")
+    #expect(await voice.opens.isEmpty)
+  }
+
+  /// Another session's answer to a typed turn stays context: it neither opens the line nor chimes.
+  @Test func anAnswerToATypedTurnOfAnotherSessionStaysContext() async throws {
+    try await join(a, "Alpha")
+    try await join(b, "Beta")
+    await bridge.perform(.start)
+    try await sync(b, "Fix Beta's build.")
+    try await sync(b, kind: .answer, "Beta's build is fixed.")
+    #expect(await voice.opens.isEmpty)
+    #expect(await !audio.calls.contains("chime"))
+    #expect(await bridge.status.unheard == 0)
+  }
+
   @Test func aLiveLineGetsASyncedLineAtOnce() async throws {
     await live()
     try await sync(a, "Fix the build.")
@@ -3452,15 +3606,24 @@ struct BridgeTests {
     #expect(await voice.opens.last?.isEmpty == true)
   }
 
+  /// What the owner types is added to the line; Claude's answers to it are said.
   @Test func aSyncedLineIsRedactedClippedAndCodeFree() async throws {
     await live()
-    try await sync(a, "My password: hunter2\n```\nlet secret = 1\n```\nthanks")
+    await bridge.audioEvent(.speechEnded)
+    try await answerFirstRequest()
+    try await sync(a, turn: "turn-2", "My password: hunter2\n```\nlet secret = 1\n```\nthanks")
     try await sync(
-      a, kind: .answer,
+      a, turn: "turn-2", kind: .answer,
       "Done. key sk-abcdefghijklmnopqrst\n```\nlet code = 1\n```\n| a | b |\n"
         + String(repeating: "More detail here. ", count: 300))
-    try await sync(a, kind: .answer, "```\nlet only = 1\n```")
-    let added = await voice.added
+    try await sync(a, turn: "turn-2", kind: .answer, "```\nlet only = 1\n```")
+    let said = {
+      await voice.spoken.filter {
+        $0.hasPrefix("[RESULT] Alpha: ") && $0 != "[RESULT] Alpha: Done."
+      }
+    }
+    #expect(await eventually { await said().count == 2 })
+    let added = await voice.added + said()
     #expect(added.count == 3)
     for line in added {
       #expect(line.count <= AnswerShaper.maxCharacters && !line.contains("\n"))
@@ -3468,7 +3631,7 @@ struct BridgeTests {
       #expect(!line.contains("let ") && !line.contains("| a |"))
     }
     #expect(added[0].hasPrefix("[TYPED] Alpha: "))
-    #expect(added[1].hasPrefix("[CLAUDE] Alpha: Done."))
+    #expect(added[1].hasPrefix("[RESULT] Alpha: Done."))
     #expect(added[2].contains("code or a table only"))
   }
 

@@ -155,7 +155,7 @@ public actor Bridge: Router {
       summaries.keep(only: Set(status.sessions.map(\.sessionId)))
       return BridgeUpdate(
         status: status, problem: problem, minutesThisCall: minutes,
-        conversation: shown.shownLines + growing.lines,
+        conversation: shown.shownLines + speech.untaken(growing.lines),
         labelsOnAnOlderMod: olderMods, contextNeed: contextNeed,
         claudeLimits: claudeLimits, lastSummary: lastSummary,
         targetSummary: target.map { summaries.display(of: $0, in: continuity, at: time.now) }
@@ -681,7 +681,14 @@ public actor Bridge: Router {
       // lines it was given, which it reads as the owner's (ADR 0001 (b)). It reaches no session.
       let isMuted = machine.isMuted
       var request = request
-      if !isMuted { request.transcript = speech.handOff(with: growing.lines) }
+      if !isMuted {
+        // What was said since the last request shows above the task it led to; the menu and the
+        // line's final text leave it out from now on.
+        for line in speech.untaken(growing.lines) {
+          record(line.speaker, line.text, in: lineSession)
+        }
+        request.transcript = speech.handOff(with: growing.lines)
+      }
       let session = isMuted ? nil : await route(request)
       await send(.handedOff(session))
       if session == nil {
@@ -694,16 +701,14 @@ public actor Bridge: Router {
     case .userSpeaking(let words): growing.add(words, from: .owner)
     case .userUtterance(let text):
       growing.finish(.owner, with: text)
-      speech.finish(.owner, with: text)
-      record(.owner, text, in: lineSession)
+      record(.owner, speech.finish(.owner, with: text), in: lineSession)
       await send(.userTranscribed)
     case .assistantSpeaking(let words):
       growing.add(words, from: .voice)
       await send(.assistantSpeaking)
     case .assistantUtterance(let text):
       growing.finish(.voice, with: text)
-      speech.finish(.voice, with: text)
-      record(.voice, text, in: lineSession)
+      record(.voice, speech.finish(.voice, with: text), in: lineSession)
       await send(.assistantFinishedSpeaking(text))
     case .closed(let reason):
       connecting?.cancel()
@@ -730,11 +735,12 @@ public actor Bridge: Router {
         onOwnLine: lineKnowsSession && lineSession == line.session))
   }
 
-  /// Whether `line` opens a closed line: an answer, a question or an approval notice from the
-  /// target, whose conversation holds a turn of the owner's. A line seeded without one stays
-  /// silent (ADR 0001 (b), (n)); an update chimes.
+  /// Whether `line` opens a closed line: an answer, Claude's answer to a typed turn, a question or
+  /// an approval notice from the target, whose conversation holds a turn of the owner's. A line
+  /// seeded without one stays silent (ADR 0001 (b), (n)); an update chimes.
   private func opensLine(_ line: VoiceLine) async -> Bool {
-    guard let session = line.session, line.kind.answers || [.asking, .approval].contains(line.kind)
+    guard let session = line.session,
+      line.kind.answers || [.typedAnswer, .asking, .approval].contains(line.kind)
     else { return false }
     let target = await registry.target
     return session == target && continuity[session].lines.contains { $0.speaker == .owner }
@@ -957,16 +963,29 @@ public actor Bridge: Router {
 
   /// A line of a turn. It is kept in its session's conversation if `Continuity.admits` takes it
   /// (the pause setting with the call off refuses it, and marks the session paused); the open line
-  /// about that session is given it at once, as context. A `typed` line refused in a turn with a
-  /// voice request behind it withholds exactly that request.
+  /// about that session is given it as context. Claude's answer to a turn the owner typed a prompt
+  /// into, in the target while the call is on, is said as a result is instead: it opens a closed
+  /// line. A
+  /// `typed` line refused in a turn with a voice request behind it withholds exactly that request.
   private func sync(_ body: SyncBody) async throws {
     let id = body.sessionId
     let row = try await label(of: id)
-    let admitted = continuity.admits(turn: body.turn, kind: body.kind, in: id, pausing: pausing)
+    let admitted = continuity.admits(
+      turn: body.turn, kind: body.kind, isPrompt: body.prompt == true, in: id, pausing: pausing)
     if !admitted, body.kind == .typed, let request = body.turn.request {
       await registry.withholdAnswer(request, of: id)
     }
-    guard admitted, await addSynced(body.text ?? "", kind: body.kind, of: row) else {
+    if admitted, body.kind == .answer, continuity.isPrompted(body.turn, in: id),
+      machine.phase != .off, await registry.target == id,
+      let line = AnswerShaper.synced(
+        body.text ?? "", kind: .answer, label: row.label, session: id, isSaid: true)
+    {
+      summaries.turnArrived(in: id)
+      return await say(line)
+    }
+    guard admitted,
+      await addSynced(body.text ?? "", kind: body.kind, isPrompt: body.prompt == true, of: row)
+    else {
       save()  // the turn's decision persists, a `start`'s included
       return
     }
@@ -985,9 +1004,14 @@ public actor Bridge: Router {
   /// a summary that failed is asked for by itself again. False, and nothing saved, when it has
   /// nothing to say.
   @discardableResult
-  private func addSynced(_ text: String, kind: SyncKind, of row: SessionRow) async -> Bool {
+  private func addSynced(
+    _ text: String, kind: SyncKind, isPrompt: Bool = false, of row: SessionRow
+  ) async -> Bool {
     let id = row.sessionId
-    guard let line = AnswerShaper.synced(text, kind: kind, label: row.label, session: id) else {
+    guard
+      let line = AnswerShaper.synced(
+        text, kind: kind, label: row.label, session: id, isPrompt: isPrompt)
+    else {
       return false
     }
     record(line.kind == .typed ? .owner : .claude, line.text, in: id)

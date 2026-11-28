@@ -17,6 +17,12 @@ public struct VoiceLine: Equatable, Sendable {
     case typed = "TYPED"
     /// What Claude said in a turn that is not a voice request.
     case claude = "CLAUDE"
+    /// Claude's answer to a prompt the owner typed, given to be said: it carries a result's tag,
+    /// which the voice says, while it neither ends a request nor sounds like one.
+    case typedAnswer = "TYPED-ANSWER"
+
+    /// The tag the voice reads.
+    public var tag: String { self == .typedAnswer ? Kind.result.rawValue : rawValue }
 
     /// It ends a request, so the line stops waiting for that session: a result, a failure or a
     /// question. An update, an approval notice, a question Claude waits on or context leaves the
@@ -32,7 +38,7 @@ public struct VoiceLine: Equatable, Sendable {
   public var body: String
   public var session: SessionID?
 
-  public var text: String { "[\(kind.rawValue)] \(label): \(body)" }
+  public var text: String { "[\(kind.tag)] \(label): \(body)" }
 }
 
 /// What happens to the call: owner actions, local voice detection, the realtime session, timers.
@@ -61,7 +67,7 @@ public enum CallEvent: Equatable, Sendable {
   /// `opensLine`: the bridge found that the line opens a closed line (the target's answer,
   /// question or approval notice, while the target's conversation holds a turn of the owner's).
   /// `onOwnLine`: the open line is about the line's session, so its question or approval notice is
-  /// given to say, whoever started the turn.
+  /// given to say, whoever started the turn, and so is Claude's answer to the owner's prompt.
   case deliver(VoiceLine, opensLine: Bool = false, onOwnLine: Bool = false)
   case remoteClosed(Problem)
   case audioFailed(Problem)
@@ -307,7 +313,8 @@ public struct CallMachine: Sendable {
       // a result the voice never speaks still hangs up
       let isAwaited = result.session.map(awaited.contains) ?? false
       let sound = arrival(of: result)
-      guard isAwaited || (onOwnLine && [.asking, .approval].contains(result.kind)) else {
+      guard isAwaited || (onOwnLine && [.typedAnswer, .asking, .approval].contains(result.kind))
+      else {
         unheard.append(Unheard(line: result))
         return sound + [.addContext(result), armSilence()]
       }
