@@ -18,6 +18,9 @@ All notable changes to this project are listed here. The format follows
 
 - The `<system-reminder>` blocks the Claude desktop app appends to what you send (its notes on side
   sessions, with their ids and reports) no longer reach the voice as your words.
+- The conversation shows the words you said before a handoff above its Task line. A line you
+  were still saying when the voice handed off was written only when it ended, so it showed
+  below the task it led to.
 
 ## [0.6.6]
 
