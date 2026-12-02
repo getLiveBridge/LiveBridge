@@ -678,13 +678,15 @@ public actor Bridge: Router {
     guard realtime === controller else { return }
     switch event {
     case .handoff(let request):
-      // Only the owner's own words reach a session. While muted the owner cannot speak; and the
-      // voice can hand off with nothing new from them, when codex fills the brief with a line it
-      // was given, which it reads as the owner's (ADR 0001 (b)). Neither reaches a session.
+      // Only the owner's own words reach a session, as the microphone heard them, in place of
+      // the voice's brief. While muted the owner cannot speak; and the voice can hand off with
+      // nothing new from them, when codex fills the brief with a line it was given, which it
+      // reads as the owner's (ADR 0001 (b)). Neither reaches a session.
       let isMuted = machine.isMuted
-      let isOwners = !isMuted && speech.isOwners(request.brief)
+      let owners = isMuted ? nil : speech.ownersWords(for: request.brief)
       var request = request
-      if isOwners {
+      if let owners {
+        request.brief = owners
         // What was said since the last request shows above the task it led to; the menu and the
         // line's final text leave it out from now on.
         for line in speech.untaken(growing.lines) {
@@ -692,14 +694,14 @@ public actor Bridge: Router {
         }
         request.transcript = speech.handOff(with: growing.lines)
       }
-      let session = isOwners ? await route(request) : nil
+      let session = owners == nil ? nil : await route(request)
       await send(.handedOff(session))
       if session == nil {
         let why =
           isMuted
           ? "the microphone is muted, so nothing was handed off."
-          : !isOwners
-            ? "what the voice handed off is not what you said, so nothing was handed off."
+          : owners == nil
+            ? "it is not something you said since the last request, so nothing was handed off."
             : "no Claude Code session is joined."
         await send(.deliver(AnswerShaper.line(.failed, label: "LiveBridge", body: why)))
       }

@@ -56,6 +56,7 @@ actor FakeVoice: RealtimeControlling {
   /// its brief is the owner's own words.
   nonisolated func ask(_ request: VoiceRequest) {
     emit(.userSpeaking(" \(request.brief)"))
+    emit(.userUtterance(request.brief))
     emit(.handoff(request))
   }
   /// codex exited or stopped answering: the events end.
@@ -800,23 +801,22 @@ struct BridgeTests {
   /// The menu's conversation without Claude's answers.
   func spoken() async -> [String] { await lines().filter { !$0.hasPrefix("Claude:") } }
 
-  /// While muted the owner cannot speak, so a handoff then is the voice's own, made from lines
-  /// it was given: it reaches no session, and the voice is told it did not.
+  /// While muted the owner cannot speak, so a handoff then is the voice's own, even of words the
+  /// owner said before muting: it reaches no session, and the voice is told it did not.
   @Test func aHandoffWhileMutedReachesNoSession() async throws {
     try await join(a, "Alpha")
     _ = try await registry.poll(a)  // a fresh target may already owe a summary
     await live()
     #expect(await eventually { await bridge.status.call == .live })
+    voice.emit(.userUtterance("Push it."))
     await bridge.perform(.mute)
-    voice.emit(.handoff(request(1)))
+    voice.emit(.handoff(handoff(1, "Push it.")))
     #expect(
       await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
-    var work: [Work] = []
-    while let next = try await registry.poll(a) { work.append(next) }
-    #expect(!work.contains(.request(request(1))))
+    #expect(try await !reached(1, in: allWork()))
     await bridge.perform(.unmute)
     voice.ask(request(2))
-    #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
+    #expect(try await eventually { try await polls(request(2), at: a) })
   }
 
   // MARK: Only the owner's words reach a session
@@ -905,16 +905,43 @@ struct BridgeTests {
     #expect(try await !reached(1, in: allWork()))
   }
 
-  /// The brief is the owner's words as codex heard them: case and punctuation aside, words said
-  /// across several sentences of the line reach the session.
+  /// Claude gets the owner's words as the microphone heard them, not the voice's brief: case,
+  /// punctuation and symbols the voice adds go, across the sentences of the line.
   @Test func theOwnersWordsReachTheSession() async throws {
     try await join(a, "Alpha")
     await live()
     voice.emit(.userUtterance("Check the build."))
     voice.emit(.userSpeaking(" And the tests, please"))
-    voice.emit(.handoff(handoff(1, "check the build and the tests please")))
-    let brief = handoff(1, "check the build and the tests please")
-    #expect(try await eventually { try await polls(brief, at: a) })
+    voice.emit(.handoff(handoff(1, "CHECK the build && | and the tests > please")))
+    let heard = handoff(1, "Check the build. And the tests, please")
+    #expect(try await eventually { try await polls(heard, at: a) })
+  }
+
+  /// A brief that is part of a line reaches the session as the whole line, so a part that drops
+  /// what the owner said before it, such as a negation, does not reach it alone.
+  @Test func aPartOfALineReachesTheSessionWhole() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Don't delete the database."))
+    voice.emit(.handoff(handoff(1, "delete the database")))
+    let heard = handoff(1, "Don't delete the database.")
+    #expect(try await eventually { try await polls(heard, at: a) })
+  }
+
+  /// A handoff carries something the owner said since the last one: the voice handing off words
+  /// a request already took, with nothing new from the owner, reaches no session.
+  @Test func wordsARequestTookAreNotHandedOffAgain() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Yes."))
+    voice.emit(.handoff(handoff(1, "Yes.")))
+    #expect(try await eventually { try await polls(handoff(1, "Yes."), at: a) })
+    try await answerFirstRequest()
+    voice.emit(.assistantUtterance("On it."))
+    voice.emit(.handoff(handoff(2, "Yes.")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(2, in: allWork()))
   }
 
   /// The menu's Load context asks only the target for its summary.

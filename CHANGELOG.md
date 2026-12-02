@@ -9,10 +9,13 @@ All notable changes to this project are listed here. The format follows
 ### Fixed
 
 - The voice can no longer answer for you. With nothing new from you, it had handed off a line the
-  bridge gave it, tag and all, and Claude took it as your reply to its question. A handoff now
-  reaches a session only when it is words the microphone heard you say on the current line; any
-  other is refused, and the voice is told nothing was handed off. The voice can still say things
-  aloud as if you had said them; none of it reaches Claude.
+  bridge gave it, tag and all, and Claude took it as your reply to its question. Claude now
+  receives as the request your own words as the microphone heard them, whole, in place of what
+  the voice handed off, and only when that matches words you said since the last request; any
+  other handoff is refused, and the voice is told nothing was handed off. The voice's own lines
+  still reach Claude as quoted context, labelled as the voice's. The voice can still say things
+  aloud as if you had said them, and hand off words you said to it that you did not mean as a
+  request.
 
 ## [0.6.7]
 

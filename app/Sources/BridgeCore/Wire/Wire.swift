@@ -26,7 +26,7 @@ public struct Utterance: Codable, Sendable, Equatable {
 /// A request the voice hands to a session.
 public struct VoiceRequest: Codable, Sendable, Equatable {
   public var id: RequestID
-  /// The voice model's self-contained request (codex `input_transcript`).
+  /// The owner's own recognised words the voice handed off, whole (`HandoffSpeech.ownersWords`).
   public var brief: String
   /// The recognised speech since the previous handoff, as the app heard it (`HandoffSpeech`).
   public var transcript: [Utterance]

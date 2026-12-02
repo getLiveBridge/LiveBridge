@@ -232,7 +232,8 @@ each measured item. In short:
 - **The voice is a language model, and it does not always do what it is told.** It sometimes says
   it is looking without handing the request off, so nothing reaches Claude: if the short sound for
   a queued request does not follow, say it again. It can say things aloud as if you had said
-  them; only words the microphone heard from you reach Claude. It can stay silent when Claude's answer reopens
+  them; Claude gets only your own recognised words as the request, and the voice's lines only as
+  quoted context. It can stay silent when Claude's answer reopens
   the line; the answer then chimes and waits. It may not mention a question or a permission prompt
   Claude waits on, so do not rely on it to announce one when you are away from the Mac. The prompt
   still waits in Claude Code, and LiveBridge never answers it.

@@ -9,12 +9,12 @@ struct HandoffSpeech: Sendable {
   /// The next request, the conversation and the menu all leave it out.
   private var taken: [Role: String] = [:]
   /// What the microphone heard the owner say since the line opened, whole, whatever a request
-  /// took of it: their final texts, every word as it came, and the words since the last final
-  /// text. A line's close clears the lines still being said, not this: a handoff can land as the
-  /// voice hangs up.
-  private var finals: [String] = []
-  private var heard = ""
-  private var sinceFinal = ""
+  /// took of it: their finished lines, then the one they are still saying. A line's close clears
+  /// the lines still being said, not this: a handoff can land as the voice hangs up.
+  private var owners: [String] = []
+  private var ownerSaying = GrowingLines()
+  /// How many of the owner's words, case and punctuation aside, the last handoff took.
+  private var ownerTaken = 0
 
   /// `speaker`'s line ended as `text`. Returns the words it adds past what a request took; a
   /// final text that neither starts with that part nor is part of it is kept whole, as nothing
@@ -22,8 +22,8 @@ struct HandoffSpeech: Sendable {
   mutating func finish(_ speaker: Conversation.Line.Speaker, with text: String) -> String {
     guard let role = speaker.role else { return text }
     if speaker == .owner {
-      finals.append(text)
-      sinceFinal = ""
+      owners.append(text)
+      ownerSaying.finish(.owner, with: text)
     }
     var rest = Substring(text)
     if let part = taken.removeValue(forKey: role) {
@@ -62,23 +62,40 @@ struct HandoffSpeech: Sendable {
   }
 
   /// The owner's `words`, as they come.
-  mutating func hear(_ words: String) {
-    heard += words
-    sinceFinal += words
-  }
+  mutating func hear(_ words: String) { ownerSaying.add(words, from: .owner) }
 
-  /// Whether `brief` is the owner's own words on this line: its words, case and punctuation
-  /// aside, run in order within what the microphone heard them say. codex fills the brief with
-  /// the voice's last user input; with nothing new from the owner that is a line the bridge gave
-  /// the voice, or one seeded from an earlier line, which no microphone heard on this one.
-  func isOwners(_ brief: String) -> Bool {
+  /// The owner's own words for a handoff of `brief`, which it takes: their whole lines on this
+  /// line from the one the brief's words last start in, or from where the last handoff cut that
+  /// line, through what they are still saying. nil unless the brief's words, case and
+  /// punctuation aside, run in order within theirs and reach past what the last handoff took.
+  /// codex fills the brief with the voice's last user input; with nothing new from the owner
+  /// that is a line the bridge gave the voice, one seeded from an earlier line, which no
+  /// microphone heard on this one, or words a request already took.
+  mutating func ownersWords(for brief: String) -> String? {
+    let lines = (owners + ownerSaying.lines.map(\.text)).map {
+      $0.split(whereSeparator: \.isWhitespace)
+    }
+    let said = lines.indices.flatMap { line in
+      lines[line].indices.flatMap { token in
+        Self.words(lines[line][token]).map { (word: $0, line: line, token: token) }
+      }
+    }
     let asked = Self.words(brief)
-    let said = [heard, (finals + [sinceFinal]).joined(separator: " ")].map(Self.words)
-    return !asked.isEmpty && said.contains { " \($0) ".contains(" \(asked) ") }
+    guard !asked.isEmpty, said.count >= asked.count,
+      let start = (0...said.count - asked.count).last(where: { start in
+        start + asked.count > ownerTaken
+          && said[start..<start + asked.count].map(\.word) == asked
+      })
+    else { return nil }
+    let lineStart = said.firstIndex { $0.line == said[start].line } ?? start
+    let from = said[(lineStart...start).contains(ownerTaken) ? ownerTaken : lineStart]
+    ownerTaken = said.count
+    return ([Array(lines[from.line][from.token...])] + lines[(from.line + 1)...])
+      .map { $0.joined(separator: " ") }.joined(separator: " ")
   }
 
-  private static func words(_ text: String) -> String {
-    text.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+  private static func words(_ text: some StringProtocol) -> [Substring] {
+    text.lowercased().split { !$0.isLetter && !$0.isNumber }
   }
 
   /// The line closed: no final text comes for what it was saying.
@@ -86,8 +103,8 @@ struct HandoffSpeech: Sendable {
 
   /// A new line opens: nothing the owner said before it is theirs to hand off on it.
   mutating func lineOpened() {
-    finals = []
-    heard = ""
-    sinceFinal = ""
+    owners = []
+    ownerSaying = GrowingLines()
+    ownerTaken = 0
   }
 }

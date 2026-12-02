@@ -218,8 +218,8 @@ derrière chaque point mesuré. En bref :
 - **La voix est un modèle de langage, et elle ne fait pas toujours ce qu'on lui dit.** Elle dit
   parfois qu'elle regarde sans transmettre la demande, si bien que rien n'atteint Claude : si le
   petit son d'une demande mise en file ne suit pas, répétez-la. Elle peut dire à voix haute des
-  choses comme si vous les aviez dites ; seuls les mots que le micro vous a entendu dire arrivent à
-  Claude. Elle peut rester muette quand la
+  choses comme si vous les aviez dites ; Claude ne reçoit comme demande que vos propres mots reconnus, et
+  les phrases de la voix seulement comme contexte cité. Elle peut rester muette quand la
   réponse de Claude rouvre la ligne ; la réponse sonne alors un carillon et attend. Elle peut ne pas
   mentionner une question ou une demande d'autorisation que Claude attend, donc ne comptez pas sur
   elle pour vous l'annoncer quand vous êtes loin du Mac. La demande attend toujours dans Claude
