@@ -18,6 +18,15 @@ settings named here.
   does not follow, say the request again.
   The app cannot tell such a promise from an answer by its words, since the voice speaks your
   language.
+- The voice can say things aloud as if you had said them, such as your choice in reply to
+  Claude's question; nothing makes it stop. None of it reaches Claude: a request reaches a session
+  only when it is words the microphone heard you say on the current line
+  ([SECURITY.md](../SECURITY.md#what-the-microphone-can-do)). The app compares the request with
+  codex's transcription of your speech, case and punctuation aside. codex reported a request in
+  your own words every time it was checked
+  ([voice context design](specs/2026-11-04-voice-session-context-design.md)); if it ever reports
+  one in other words, the request is refused, the voice is told nothing was handed off, and you
+  say it again.
 - A question Claude asks, or a permission prompt it waits on, is only given to the voice, and the
   voice may not say it; nothing makes it. So do not rely on the voice to announce a prompt when you
   are away from the Mac: Claude may be waiting unannounced. The prompt still waits in Claude Code,

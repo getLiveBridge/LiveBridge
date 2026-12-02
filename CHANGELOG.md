@@ -4,6 +4,16 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The voice can no longer answer for you. With nothing new from you, it had handed off a line the
+  bridge gave it, tag and all, and Claude took it as your reply to its question. A handoff now
+  reaches a session only when it is words the microphone heard you say on the current line; any
+  other is refused, and the voice is told nothing was handed off. The voice can still say things
+  aloud as if you had said them; none of it reaches Claude.
+
 ## [0.6.7]
 
 ### Changed

@@ -209,7 +209,8 @@ cada punto medido. En resumen:
 
 - **La voz es un modelo de lenguaje y no siempre hace lo que se le dice.** A veces dice que está
   mirando sin pasar la petición, así que nada llega a Claude: si no sigue el sonido corto de una
-  petición en cola, repítela. Puede quedarse callada cuando la respuesta de Claude reabre la línea;
+  petición en cola, repítela. Puede decir en voz alta cosas como si las hubieras dicho
+  tú; a Claude solo llegan palabras que el micrófono te oyó decir. Puede quedarse callada cuando la respuesta de Claude reabre la línea;
   entonces la respuesta suena con un timbre y espera. Puede no mencionar una pregunta o una
   solicitud de permiso que Claude espera, así que no confíes en que te la anuncie cuando estés lejos
   del Mac. La solicitud sigue esperando en Claude Code, y LiveBridge nunca la responde.

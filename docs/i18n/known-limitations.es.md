@@ -20,6 +20,13 @@ ajustes que se nombran aquí.
   petición en la cola de Claude, distinto del de una respuesta; si la voz dice que está mirando y
   ese sonido no llega, repite la petición. La aplicación no puede distinguir esa promesa de una respuesta por sus palabras, porque
   la voz habla tu idioma.
+- La voz puede decir en voz alta cosas como si las hubieras dicho tú, por ejemplo tu elección en
+  respuesta a una pregunta de Claude; nada la detiene. Nada de eso llega a Claude: una petición llega
+  a una sesión solo si son palabras que el micrófono te oyó decir en la línea actual
+  ([SECURITY.md](../../SECURITY.md#what-the-microphone-can-do)). La aplicación compara la petición con la transcripción que codex hace de
+  tu voz, sin contar mayúsculas ni puntuación. codex dio la petición con tus propias palabras cada
+  vez que se comprobó ([diseño del contexto de voz](../../docs/specs/2026-11-04-voice-session-context-design.md)); si alguna vez la da con otras
+  palabras, la petición se rechaza, a la voz se le dice que no se pasó nada, y la repites.
 - Una pregunta de Claude, o una solicitud de permiso que espera, solo se da a la voz, y la voz puede
   no decirla; nada la obliga. Por eso no confíes en que la voz anuncie una solicitud cuando estés
   lejos del Mac: Claude puede quedarse esperando sin aviso. La solicitud sigue esperando en Claude

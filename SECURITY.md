@@ -49,16 +49,25 @@ voices.
 
 - **Anything audible to the microphone can become a request**: a TV, a call on speaker,
   another person in the room. Speech-recognition errors pass through as heard.
+- **Only words the microphone heard become a request.** A handoff reaches a session only when its
+  text, case and punctuation aside, is words codex transcribed from the microphone on the current
+  line, and never while muted (`HandoffSpeech.isOwners`). This stops the voice from answering for
+  you: it had handed off a line the bridge gave it, with nothing new from you, as your reply to
+  Claude's question. The anchor is codex's transcription of the microphone, which the voice model
+  does not write; text that steers the voice cannot pass it by itself. It is only as good as that
+  anchor: whatever the microphone hears counts, the voice's own speech included if echo
+  cancellation lets it through. The voice can still say things aloud as if you had said them; that
+  is a model's behaviour, and no code stops it.
 - **The voice's confirmation is UX, not a control.** Before it hands off anything destructive
   or outward (delete, push, publish, send, deploy, pay), the voice is told to repeat the request
   and wait for a spoken "yes". The prompt Claude receives asks it to confirm such an action in
   text first, unless the request says the owner already confirmed by voice. Both are
-  instructions to language models. The voice writes the "confirmed by voice" sentence itself, so
-  anything that can steer the voice can write it too.
+  instructions to language models. The "confirmed by voice" sentence reaches Claude only if the
+  microphone heard it said, so anything audible to it can say it.
 - **The transcript quoting is a convenience.** The prompt quotes the recognised speech as data
   and tells Claude to use it only to resolve names and ambiguity. That keeps side talk from being
   taken as a request. It does not stop an adversary: the instruction Claude acts on is the
-  voice's brief, which is the voice model's rewrite of that same speech. The request id on the
+  voice's brief, words of that same speech, which an adversary audible to the microphone can say. The request id on the
   prompt's last line ties each answer to its request; it is there for correctness, not security.
 
 ### Who can drive the bridge
@@ -217,11 +226,14 @@ those shapes goes to OpenAI as typed, personal text included.
 
 ### Residual risk, by design
 
-- **Anything that steers the voice can start work.** Text a joined session read (a README, an
-  issue, a web page, a tool's output) can reach the voice in a result, a question, an update, an
-  approval notice, a summary, a synced line or Claude's answer to a turn you typed, and talk it into a
-  handoff while the call is not muted (a muted call's handoffs reach no session), including the "confirmed by voice" sentence above. A page Claude reads while you type
-  to it can steer the voice through Claude's answer, as it could in a voice turn.
+- **Anything that steers the voice can start work with your words.** Text a joined session read
+  (a README, an issue, a web page, a tool's output) can reach the voice in a result, a question, an
+  update, an approval notice, a summary, a synced line or Claude's answer to a turn you typed, and
+  steer it. It cannot write a request: a handoff carries only words the microphone heard on the
+  line ([above](#what-the-microphone-can-do)). It can still hand off words you said on that line
+  that you did not mean as a request, such as one you took back, and talk you into saying one. A
+  page Claude reads while you type to it can steer the voice through Claude's answer, as it could
+  in a voice turn.
 - **A handoff can hop between sessions.** The voice hands work to the target session, or to the
   session that asked the last question. So text that session A read can become a prompt in
   session B, which may run in a more permissive mode.

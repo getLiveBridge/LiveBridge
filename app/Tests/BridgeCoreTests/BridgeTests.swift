@@ -45,6 +45,12 @@ actor FakeVoice: RealtimeControlling {
   func shutdown() { shutdowns += 1 }
   func fail(with problem: CodexProblem?) { failure = problem }
   nonisolated func emit(_ event: RealtimeEvent) { emitter.yield(event) }
+  /// The owner says `request`'s brief and the voice hands it off, as codex reports a request:
+  /// its brief is the owner's own words.
+  nonisolated func ask(_ request: VoiceRequest) {
+    emit(.userSpeaking(" \(request.brief)"))
+    emit(.handoff(request))
+  }
   /// codex exited or stopped answering: the events end.
   nonisolated func end() { emitter.finish() }
 }
@@ -258,9 +264,12 @@ struct BridgeTests {
       Continuity.self, from: Data(contentsOf: dir.appending(path: "continuity.json")))
   }
 
+  /// Request `n`, carrying its brief as the owner said it (`FakeVoice.ask`).
   func request(_ n: Int) -> VoiceRequest {
-    VoiceRequest(
-      id: RequestID(rawValue: "request-\(n)"), brief: "Example request \(n)", transcript: [])
+    let brief = "Example request \(n)"
+    return VoiceRequest(
+      id: RequestID(rawValue: "request-\(n)"), brief: brief,
+      transcript: [Utterance(role: .user, text: brief)])
   }
 
   /// Hands `request` to `session` and posts its answer.
@@ -649,14 +658,15 @@ struct BridgeTests {
     try await join(b, "Beta")
     try await post("/v1/target", TargetBody(sessionId: b))
     await live()
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await registry.poll(b) == .request(request(1)) })
     voice.emit(.closed(.other("The voice session closed (example).")))
     #expect(await eventually { await bridge.status.call == .listening })
     await bridge.audioEvent(.speechStarted)  // the next session knows the task is open
     #expect(
       await voice.opens.last == [
-        InitialItem(role: .user, text: "[TASK] Beta: Example request 1")
+        InitialItem(role: .user, text: "[TASK] Beta: Example request 1"),
+        InitialItem(role: .user, text: "Example request 1"),
       ])
   }
 
@@ -688,14 +698,14 @@ struct BridgeTests {
   @Test func aLineHandedOffMidwayIsNotHandedOffAgain() async throws {
     await live()
     voice.emit(.userSpeaking(" Check the build"))
-    voice.emit(.handoff(request(1)))
-    var first = request(1)
+    voice.emit(.handoff(handoff(1, "Check the build")))
+    var first = handoff(1, "Check the build")
     first.transcript = [Utterance(role: .user, text: "Check the build")]
     #expect(try await eventually { try await registry.poll(a) == .request(first) })
     try await answerFirstRequest()
     voice.emit(.userUtterance("Check the build, please."))
-    voice.emit(.handoff(request(2)))
-    var expected = request(2)
+    voice.emit(.handoff(handoff(2, "Check the build, please.")))
+    var expected = handoff(2, "Check the build, please.")
     expected.transcript = [Utterance(role: .user, text: ", please.")]
     #expect(try await eventually { try await registry.poll(a) == .request(expected) })
   }
@@ -705,14 +715,14 @@ struct BridgeTests {
   @Test func wordsSaidBeforeAHandoffShowAboveItsTask() async throws {
     await live()
     voice.emit(.userSpeaking(" Check the build."))
-    voice.emit(.handoff(request(1)))
+    voice.emit(.handoff(handoff(1, "Check the build.")))
     #expect(try await eventually { try await registry.poll(a) != nil })
     voice.emit(.userSpeaking(" And the tests."))
     voice.emit(.userUtterance("Check the build. And the tests."))
     #expect(
       await eventually {
         await lines() == [
-          "You: Check the build.", "Task: Example request 1", "You: And the tests.",
+          "You: Check the build.", "Task: Check the build.", "You: And the tests.",
         ]
       })
   }
@@ -730,8 +740,8 @@ struct BridgeTests {
     try await handOff(3, saying: ["And lint."])
     #expect(
       await spoken() == [
-        "You: Check the build.", "Task: Example request 1", "You: And the tests.",
-        "Task: Example request 2", "You: And lint.", "Task: Example request 3",
+        "You: Check the build.", "Task: Check the build.", "You: And the tests.",
+        "Task: And the tests.", "You: And lint.", "Task: And lint.",
       ])
   }
 
@@ -745,7 +755,7 @@ struct BridgeTests {
     voice.emit(.userUtterance("A one."))
     #expect(
       await eventually {
-        await spoken() == ["You: A one.", "Task: Example request 1", "You: B two"]
+        await spoken() == ["You: A one.", "Task: A one.", "You: B two"]
       })
     try await handOff(2, saying: ["B two"])
   }
@@ -763,15 +773,16 @@ struct BridgeTests {
     try await handOff(2, saying: ["three."])
     #expect(
       await spoken() == [
-        "You: A one. B two", "Task: Example request 1", "You: three.", "Task: Example request 2",
+        "You: A one. B two", "Task: A one. B two", "You: three.", "Task: three.",
       ])
   }
 
-  /// Hands off request `n`, checks that it reaches Alpha carrying `saying` as the owner's, and
-  /// answers it.
+  /// Hands off request `n` of the owner's words `saying`, checks that it reaches Alpha carrying
+  /// them as the owner's, and answers it.
   func handOff(_ n: Int, saying: [String]) async throws {
-    voice.emit(.handoff(request(n)))
-    var expected = request(n)
+    let asked = handoff(n, saying.joined(separator: " "))
+    voice.emit(.handoff(asked))
+    var expected = asked
     expected.transcript = saying.map { Utterance(role: .user, text: $0) }
     #expect(try await eventually { try await registry.poll(a) == .request(expected) })
     try await post(
@@ -797,8 +808,106 @@ struct BridgeTests {
     while let next = try await registry.poll(a) { work.append(next) }
     #expect(!work.contains(.request(request(1))))
     await bridge.perform(.unmute)
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
+  }
+
+  // MARK: Only the owner's words reach a session
+
+  /// A handoff whose brief is `brief`, as codex reports it.
+  func handoff(_ n: Int, _ brief: String) -> VoiceRequest {
+    VoiceRequest(id: RequestID(rawValue: "request-\(n)"), brief: brief, transcript: [])
+  }
+
+  /// Every piece of work Alpha has waiting.
+  func allWork() async throws -> [Work] {
+    var work: [Work] = []
+    while let next = try await registry.poll(a) { work.append(next) }
+    return work
+  }
+
+  /// Whether a request with this id reached Alpha, as a request or as a reply.
+  func reached(_ n: Int, in work: [Work]) -> Bool {
+    work.contains {
+      switch $0 {
+      case .request(let request), .reply(let request, _):
+        request.id == RequestID(rawValue: "request-\(n)")
+      default: false
+      }
+    }
+  }
+
+  /// The voice may hand off when the owner said nothing new; codex then fills the brief with the
+  /// last line the bridge gave it, tag and all, and the voice speaks for the owner. Claude's
+  /// question waiting on the owner got such a line as the owner's reply. It reaches no session,
+  /// the voice is told, and the question still takes the owner's own reply.
+  @Test func aHandoffOfABridgeLineReachesNoSession() async throws {
+    try await join(a, "Alpha")
+    try await join(b, "Beta")
+    try await registry.enqueue(request(1), for: a)
+    #expect(try await registry.poll(a) == .request(request(1)))
+    try await post("/v1/target", TargetBody(sessionId: b))
+    await live()
+    voice.emit(.userUtterance("Read it out."))
+    let question = "How many sessions a day? Options: two, four."
+    try await post("/v1/activity", ActivityBody(sessionId: a, state: .approval, question: question))
+    #expect(await voice.added == ["[ASKING] Alpha: \(question)"])
+    voice.emit(.handoff(handoff(2, "[ASKING] Alpha: \(question)")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(2, in: allWork()))
+    voice.emit(.userUtterance("Two."))
+    voice.emit(.handoff(handoff(3, "Two.")))
+    #expect(
+      try await eventually {
+        guard case .reply(let reply, let forRequest) = try await registry.poll(a) else {
+          return false
+        }
+        return reply.brief == "Two." && forRequest == request(1).id
+      })
+  }
+
+  /// Words the owner did not say on this line, the voice's own, reach no session.
+  @Test func aHandoffOfWordsTheOwnerDidNotSayReachesNoSession() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Read it out."))
+    voice.emit(.handoff(handoff(1, "Keep four sessions a day.")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(1, in: allWork()))
+  }
+
+  /// A new line is seeded with what the owner said on an earlier one, as the owner's: those words
+  /// are not said on this line, so a handoff of them reaches no session.
+  @Test func aHandoffOfWordsFromAnEarlierLineReachesNoSession() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Remember the colour teal."))
+    #expect(await eventually { await lines().count == 1 })
+    voice.emit(.closed(.other("The voice session closed (example).")))
+    #expect(await eventually { await bridge.status.call == .listening })
+    await bridge.audioEvent(.speechStarted)
+    #expect(
+      await eventually {
+        await voice.opens.last == [InitialItem(role: .user, text: "Remember the colour teal.")]
+      })
+    voice.emit(.handoff(handoff(1, "Remember the colour teal.")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(1, in: allWork()))
+  }
+
+  /// The brief is the owner's words as codex heard them: case and punctuation aside, words said
+  /// across several sentences of the line reach the session.
+  @Test func theOwnersWordsReachTheSession() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Check the build."))
+    voice.emit(.userSpeaking(" And the tests, please"))
+    voice.emit(.handoff(handoff(1, "check the build and the tests please")))
+    let brief = handoff(1, "check the build and the tests please")
+    #expect(try await eventually { try await polls(brief, at: a) })
   }
 
   /// The menu's Load context asks only the target for its summary.
@@ -852,9 +961,9 @@ struct BridgeTests {
     await live()
     try await answer(request(1), from: b, .question, "Which branch?")
     #expect(await voice.added == ["[QUESTION] Beta: Which branch?"])
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(b) == .request(request(2)) })
-    voice.emit(.handoff(request(3)))  // the route is used once
+    voice.ask(request(3))  // the route is used once
     #expect(try await eventually { try await registry.poll(a) == .request(request(3)) })
   }
 
@@ -949,7 +1058,7 @@ struct BridgeTests {
     let question = "Which name? Options: build (the default), out (shorter)."
     try await post("/v1/activity", ActivityBody(sessionId: a, state: .approval, question: question))
     #expect(await voice.added == ["[ASKING] Alpha: \(question)"])
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     let reply = Work.reply(request(2), forRequest: request(1).id)
     #expect(try await eventually { try await registry.poll(a) == reply })
   }
@@ -959,7 +1068,7 @@ struct BridgeTests {
   @Test func handoffToASessionIsConfirmedBySound() async throws {
     try await join(a, "Alpha")
     await live()
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await registry.poll(a) == .request(request(1)) })
     #expect(await eventually { await audio.calls.filter { $0 == "confirmHandoff" }.count == 1 })
   }
@@ -971,9 +1080,9 @@ struct BridgeTests {
     try await join(b, "Beta")
     await live()
     try await answer(request(1), from: b, .question, "Which branch?")
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(b) == .request(request(2)) })
-    #expect(await lines().isEmpty)
+    #expect(await lines() == ["You: Example request 2"])  // said on the target's line
     await bridge.setTarget(b)
     #expect(
       await lines() == ["Claude: [QUESTION] Beta: Which branch?", "Task: Example request 2"])
@@ -989,7 +1098,7 @@ struct BridgeTests {
     try await post("/v1/activity", ActivityBody(sessionId: b, state: .working))
     #expect(await bridge.status.unheard == 0)
     await live()
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await registry.poll(a) == .request(request(1)) })
   }
 
@@ -1003,7 +1112,7 @@ struct BridgeTests {
     try await test.answer(request(1), from: b, .question, "Which branch?")
     await test.bridge.perform(.stop)
     await test.live()
-    await voices.made.last?.emit(.handoff(request(2)))
+    await voices.made.last?.ask(request(2))
     #expect(try await eventually { try await test.registry.poll(a) == .request(request(2)) })
     await voices.made.last?.emit(.assistantUtterance("On it."))  // the handoff's acknowledgement
     try await test.answer(request(3), from: b, .question, "Which file?")
@@ -1011,7 +1120,7 @@ struct BridgeTests {
     await voices.made.last?.emit(.assistantUtterance("Beta asks which file."))
     #expect(await eventually { await test.bridge.status.unheard == 0 })
     await test.bridge.setTarget(a)
-    await voices.made.last?.emit(.handoff(request(4)))
+    await voices.made.last?.ask(request(4))
     let task = "[TASK] Alpha: Example request 4"
     #expect(await eventually { await test.registry.openTasks().contains(task) })
   }
@@ -1027,7 +1136,7 @@ struct BridgeTests {
     await test.bridge.audioEvent(.failed(.other("The microphone failed.")))
     #expect(await test.bridge.status.call == .off)
     await test.live()
-    await voices.made.last?.emit(.handoff(request(2)))
+    await voices.made.last?.ask(request(2))
     #expect(try await eventually { try await test.registry.poll(a) == .request(request(2)) })
   }
 
@@ -1037,7 +1146,7 @@ struct BridgeTests {
     try await join(b, "Beta")
     try await answer(request(1), from: b, .question, "Which branch?")
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
   }
 
@@ -1107,7 +1216,7 @@ struct BridgeTests {
     settings.update { $0.confirmHandoffs = false }
     try await test.join(a, "Alpha")
     await test.live()
-    test.voice.emit(.handoff(request(1)))
+    test.voice.ask(request(1))
     #expect(try await eventually { try await test.registry.poll(a) == .request(request(1)) })
     #expect(await !test.audio.calls.contains("confirmHandoff"))
   }
@@ -1155,7 +1264,7 @@ struct BridgeTests {
 
   /// Hands `request(1)` to Alpha on the open line and lets Alpha take it.
   func handOff() async throws {
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await polls(request(1), at: a) })
   }
 
@@ -1218,7 +1327,7 @@ struct BridgeTests {
     await live()  // the owner is still speaking
     try await handOff()
     try await answerFirstRequest()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
     #expect(await bridge.status.unheard == 0)
     await bridge.audioEvent(.speechEnded)
@@ -1344,7 +1453,7 @@ struct BridgeTests {
     try await join(a, "Alpha")
     await bridge.perform(.start)
     try await answer(request(1), from: a)
-    voice.emit(.handoff(request(2)))  // a handoff that lands as the voice hangs up
+    voice.ask(request(2))  // a handoff that lands as the voice hangs up
     #expect(await eventually { await bridge.status.unheard == 0 })
     await bridge.audioEvent(.speechStarted)
     #expect(await voice.added.isEmpty)
@@ -1363,7 +1472,7 @@ struct BridgeTests {
       _ = try await registry.poll(a)
     }
     #expect(await eventually { await bridge.status.unheard == 1 })
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(await eventually { await bridge.status.unheard == 0 })
   }
 
@@ -1479,7 +1588,7 @@ struct BridgeTests {
     #expect(await eventually { await bridge.status.call == .off })
     await bridge.perform(.start)
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(await eventually { (try? await registry.poll(b)) != nil })
   }
 
@@ -1498,7 +1607,7 @@ struct BridgeTests {
     #expect(await eventually { await bridge.status.call == .off })
     await bridge.perform(.start)
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
     #expect(try await registry.poll(b) == nil)
   }
@@ -1514,7 +1623,7 @@ struct BridgeTests {
     #expect(await bridge.status.unheard == 1)
     await bridge.perform(.start)
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(await eventually { (try? await registry.poll(b)) != nil })
   }
 
@@ -3977,7 +4086,7 @@ struct BridgeTests {
     #expect(await bridge.status.call == .listening)
     #expect(await voice.opens.isEmpty)
     await bridge.audioEvent(.speechStarted)  // the line opens with Alpha, the target
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await registry.poll(a) == .request(request(1)) })
     #expect(try await registry.poll(b) == nil)
     await bridge.setTarget(b)
@@ -4001,7 +4110,7 @@ struct BridgeTests {
     await bridge.setTarget(b)
     await bridge.audioEvent(.speechStarted)
     #expect(await voice.opens.last?.map(\.text).contains("[ASKING] Beta: Which name?") == true)
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     let reply = Work.reply(request(1), forRequest: request(1).id)
     #expect(try await eventually { try await registry.poll(b) == reply })
   }
@@ -4060,7 +4169,7 @@ struct BridgeTests {
       "/v1/activity",
       ActivityBody(
         sessionId: a, state: .approval, question: "Which name?", turn: TurnRef(id: "turn-1")))
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     let reply = Work.reply(request(1), forRequest: request(1).id)
     #expect(try await eventually { try await registry.poll(a) == reply })
     let answered = try await post(
@@ -4184,7 +4293,7 @@ struct BridgeTests {
     await test.live()
     #expect(await test.voice.added.isEmpty)
     _ = try await test.registry.poll(a)  // the first line's ask for a summary
-    test.voice.emit(.handoff(request(2)))
+    test.voice.ask(request(2))
     #expect(try await eventually { try await test.registry.poll(b) == .request(request(2)) })
     #expect(try await test.registry.poll(a) == nil)
   }
@@ -4222,7 +4331,7 @@ struct BridgeTests {
     #expect(await eventually { await test.bridge.status.call == .listening })
     await test.bridge.audioEvent(.speechStarted)
     #expect(await eventually { await test.bridge.status.call == .live })
-    await voices.made.last?.emit(.handoff(request(2)))
+    await voices.made.last?.ask(request(2))
     #expect(try await eventually { try await test.registry.poll(b) == .request(request(2)) })
   }
 
@@ -4242,7 +4351,7 @@ struct BridgeTests {
     #expect(await eventually { await test.bridge.status.call == .listening })
     await test.bridge.audioEvent(.speechStarted)
     #expect(await eventually { await test.bridge.status.call == .live })
-    await voices.made.last?.emit(.handoff(request(2)))
+    await voices.made.last?.ask(request(2))
     #expect(try await eventually { try await test.polls(request(2), at: b) })
   }
 
@@ -4257,7 +4366,7 @@ struct BridgeTests {
     try await post("/v1/target", TargetBody(sessionId: a))
     await live()
     #expect(await voice.added == ["[ASKING] Beta: Which?"])
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     let reply = Work.reply(request(2), forRequest: request(2).id)
     #expect(try await eventually { try await registry.poll(b) == reply })
   }
@@ -4273,7 +4382,7 @@ struct BridgeTests {
     await bridge.setTarget(b)
     await live()
     #expect(await voice.added == ["[ASKING] Beta: Which?"])
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     let reply = Work.reply(request(2), forRequest: request(2).id)
     #expect(try await eventually { try await registry.poll(b) == reply })
   }
@@ -4303,7 +4412,7 @@ struct BridgeTests {
     try await answer(request(1), from: b, .question, "Which branch?")
     try await post("/v1/leave", LeaveBody(sessionId: b))
     try await join(b, "Beta")
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
   }
 
@@ -4323,7 +4432,7 @@ struct BridgeTests {
       ActivityBody(
         sessionId: b, state: .approval, question: "Which name?", turn: TurnRef(id: "turn-1")))
     try await post("/v1/activity", ActivityBody(sessionId: b, state: .working))
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     let reply = Work.reply(request(2), forRequest: request(1).id)
     #expect(try await eventually { try await registry.poll(a) == reply })
   }
@@ -4341,7 +4450,7 @@ struct BridgeTests {
     #expect(await bridge.status.unheard == 0)
     #expect(try saved()[b].lines.contains { $0.text.hasPrefix("[ASKING] Beta:") })
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
     #expect(try await registry.poll(b) == nil)
   }

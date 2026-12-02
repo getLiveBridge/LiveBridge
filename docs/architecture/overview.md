@@ -101,7 +101,15 @@ microphone or Claude:
   midway adds only its words past that part when it ends, however many handoffs took parts of it.
   The conversation and the menu follow the same split: a handoff writes the words said since the
   last one above its task, and from then on the menu's growing line and the line's end leave them
-  out. A muted handoff takes nothing; a new call starts empty.
+  out. A muted handoff takes nothing; a new call starts empty. It also keeps every word the
+  microphone heard the owner say since the line opened, finals and deltas, past the line's close
+  (a handoff can land as the voice hangs up) until the next line opens. A handoff reaches a
+  session only when its brief, case and punctuation aside, is a run of those words
+  (`isOwners`); otherwise `Bridge` routes none and gives the voice a `[FAILED] LiveBridge` line,
+  as for a muted handoff. On GPT-Live codex fills the brief with the voice's last user input, the
+  owner's words verbatim; with nothing new from the owner that input is a line the bridge gave
+  the voice, tag and all, or one seeded from an earlier line, and the voice answered for the owner
+  with it.
 - `RealtimeSession`: one ephemeral, read-only codex thread per realtime session; it refuses to go
   on unless codex reports every MCP server disabled, interrupts every codex turn and declines
   every request codex sends.
