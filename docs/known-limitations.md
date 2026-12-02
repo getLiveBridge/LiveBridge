@@ -25,8 +25,10 @@ settings named here.
   before "Delete the database.", and the voice's own lines reach Claude only as quoted context
   ([SECURITY.md](../SECURITY.md#what-the-microphone-can-do)). The app looks for what the voice
   handed off, case and punctuation aside, in what you said on the line, and needs something new
-  from you since the last request. codex reported a request in your own words every time it was
-  checked
+  from you since the last request. If the voice hands off while you are still speaking, Claude gets
+  your line as you had said it by then; words you add after that, such as a trailing "not", reach
+  Claude only with the next request, if one follows. codex reported a request in your own words
+  every time it was checked
   ([voice context design](specs/2026-11-04-voice-session-context-design.md)); if it ever reports
   one in other words, or with nothing new from you, the request is refused, the voice is told
   nothing was handed off, and you say it again. Words said just before a reconnect or a change of

@@ -56,9 +56,12 @@ voices.
   the voice's words start in through what you are still saying, parts an earlier request already
   carried included, in place of the brief; never while muted (`HandoffSpeech.ownersWords`). Any
   other handoff is refused, and the voice is told nothing was handed off. So the voice cannot
-  answer for you with a line the bridge gave it, add symbols, or send part of a line without the
-  rest of it. A sentence you said on its own before that line, such as "Don't." before "Delete
-  the database.", reaches Claude only in the quoted transcript, not in the request. The voice's
+  answer for you with a line the bridge gave it, add symbols, or send part of what you had said by
+  then without the rest of it. When it hands off while you are still speaking, Claude gets your
+  line as said so far; words you add after that, such as a trailing qualifier or "not", reach
+  Claude only in the next request, if one follows. A sentence you said on its own before that
+  line, such as "Don't." before "Delete the database.", reaches Claude only in the quoted
+  transcript, not in the request. The voice's
   own lines reach Claude only as quoted context, labelled as the voice's (below). The
   anchor is OpenAI's transcription of the microphone audio, relayed by codex as your speech; that
   text given to the voice never comes back as your speech is observed, not verified in codex's

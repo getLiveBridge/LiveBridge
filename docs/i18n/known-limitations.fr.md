@@ -28,7 +28,11 @@ les réglages nommés ici.
   n'arrivent à Claude que comme contexte cité
   ([SECURITY.md](../../SECURITY.md#what-the-microphone-can-do)). L'application cherche ce que la voix
   a transmis, sans tenir compte de la casse ni de la ponctuation, dans ce que vous avez dit sur la
-  ligne, et il lui faut quelque chose de nouveau de votre part depuis la dernière demande. codex a rendu la demande dans vos propres mots à chaque vérification
+  ligne, et il lui faut quelque chose de nouveau de votre part depuis la dernière demande. Si la
+  voix transmet pendant que vous parlez encore, Claude reçoit votre phrase telle que vous l'aviez
+  dite jusque-là ; ce que vous ajoutez ensuite, comme un « pas » final, n'arrive à Claude qu'avec la
+  demande suivante, s'il y en a une. codex a rendu la demande dans vos propres mots à chaque
+  vérification
   ([conception du contexte vocal](../../docs/specs/2026-11-04-voice-session-context-design.md)) ;
   s'il la rend un jour en d'autres mots, ou sans rien de nouveau de votre part, la demande est
   refusée, la voix apprend que rien n'a été transmis, et vous la répétez. Ce que vous avez dit juste
