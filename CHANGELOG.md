@@ -4,6 +4,21 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.8]
+
+### Fixed
+
+- The voice can no longer answer for you. With nothing new from you, it had handed off a line the
+  bridge gave it, tag and all, and Claude took it as your reply to its question. A handoff now
+  needs something new from you since the last one, and what it hands off must match words the
+  microphone heard you say. Claude then receives as the request your recognised lines whole, as
+  said by then, from the one those words start in, parts an earlier request already carried
+  included, in place of what the voice handed off; any other handoff is refused, and the voice is
+  told nothing was handed off. Words you add after a handoff reach Claude only with the next
+  request. An earlier sentence said on its own, and the voice's own lines, reach Claude only as
+  quoted context. The voice can still say things aloud as if you had said them, and hand off
+  words you said to it that you did not mean as a request.
+
 ## [0.6.7]
 
 ### Changed

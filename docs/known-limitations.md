@@ -18,6 +18,23 @@ settings named here.
   does not follow, say the request again.
   The app cannot tell such a promise from an answer by its words, since the voice speaks your
   language.
+- The voice can say things aloud as if you had said them, such as your choice in reply to
+  Claude's question; nothing makes it stop. Claude receives as the request only your own lines as
+  the microphone heard them, whole, from the one the voice's words start in, even parts an earlier
+  request already carried. A sentence you said on its own before that line, such as "Don't."
+  before "Delete the database.", and the voice's own lines reach Claude only as quoted context
+  ([SECURITY.md](../SECURITY.md#what-the-microphone-can-do)). The app looks for what the voice
+  handed off, case and punctuation aside, in what you said on the line, and needs something new
+  from you since the last request. If the voice hands off while you are still speaking, Claude gets
+  your line as you had said it by then; words you add after that, such as a trailing "not", reach
+  Claude only with the next request, if one follows. codex reported a request in your own words
+  every time it was checked
+  ([voice context design](specs/2026-11-04-voice-session-context-design.md)); if it ever reports
+  one in other words, or with nothing new from you, the request is refused, the voice is told
+  nothing was handed off, and you say it again. Words said just before a reconnect or a change of
+  target must be said again too. The voice decides when to hand off, so words you said to it since
+  the last request can reach Claude though you did not mean them as one: a "yes" said to the voice
+  becomes your reply to a question Claude waits on.
 - A question Claude asks, or a permission prompt it waits on, is only given to the voice, and the
   voice may not say it; nothing makes it. So do not rely on the voice to announce a prompt when you
   are away from the Mac: Claude may be waiting unannounced. The prompt still waits in Claude Code,
