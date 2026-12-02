@@ -22,10 +22,12 @@ ajustes que se nombran aquí.
   la voz habla tu idioma.
 - La voz puede decir en voz alta cosas como si las hubieras dicho tú, por ejemplo tu elección en
   respuesta a una pregunta de Claude; nada la detiene. Claude recibe como petición solo tus propias
-  palabras tal como las oyó el micrófono, completas, y las frases de la propia voz solo como contexto
-  citado, marcado como de la voz ([SECURITY.md](../../SECURITY.md#what-the-microphone-can-do)). La
-  aplicación busca lo que la voz pasó en lo que dijiste desde la última petición, sin contar
-  mayúsculas ni puntuación. codex dio la petición con tus propias palabras cada vez que se comprobó
+  frases tal como las oyó el micrófono, completas, desde aquella en la que empiezan las palabras de
+  la voz, incluso partes que una petición anterior ya llevó. Una frase que dijiste aparte antes de
+  esa, como «No.» antes de «Borra la base de datos.», y las frases de la propia voz llegan a Claude
+  solo como contexto citado ([SECURITY.md](../../SECURITY.md#what-the-microphone-can-do)). La
+  aplicación busca lo que la voz pasó, sin contar mayúsculas ni puntuación, en lo que dijiste en la
+  línea, y necesita algo nuevo tuyo desde la última petición. codex dio la petición con tus propias palabras cada vez que se comprobó
   ([diseño del contexto de voz](../../docs/specs/2026-11-04-voice-session-context-design.md)); si
   alguna vez la da con otras palabras, o sin nada nuevo tuyo, la petición se rechaza, a la voz se le
   dice que no se pasó nada, y la repites. Lo que dijiste justo antes de una reconexión o de un cambio

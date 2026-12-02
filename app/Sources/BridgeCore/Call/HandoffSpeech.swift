@@ -65,20 +65,16 @@ struct HandoffSpeech: Sendable {
   mutating func hear(_ words: String) { ownerSaying.add(words, from: .owner) }
 
   /// The owner's own words for a handoff of `brief`, which it takes: their whole lines on this
-  /// line from the one the brief's words last start in, or from where the last handoff cut that
-  /// line, through what they are still saying. nil unless the brief's words, case and
-  /// punctuation aside, run in order within theirs and reach past what the last handoff took.
-  /// codex fills the brief with the voice's last user input; with nothing new from the owner
-  /// that is a line the bridge gave the voice, one seeded from an earlier line, which no
-  /// microphone heard on this one, or words a request already took.
+  /// line from the one the brief's words last start in, through what they are still saying, parts
+  /// an earlier request took included. nil unless the brief's words, case and punctuation aside,
+  /// run in order within theirs and reach past what the last handoff took. codex fills the brief
+  /// with the voice's last user input; with nothing new from the owner that is a line the bridge
+  /// gave the voice, one seeded from an earlier line, which no microphone heard on this one, or
+  /// words a request already took.
   mutating func ownersWords(for brief: String) -> String? {
-    let lines = (owners + ownerSaying.lines.map(\.text)).map {
-      $0.split(whereSeparator: \.isWhitespace)
-    }
+    let lines = owners + ownerSaying.lines.map(\.text)
     let said = lines.indices.flatMap { line in
-      lines[line].indices.flatMap { token in
-        Self.words(lines[line][token]).map { (word: $0, line: line, token: token) }
-      }
+      Self.words(lines[line]).map { (word: $0, line: line) }
     }
     let asked = Self.words(brief)
     guard !asked.isEmpty, said.count >= asked.count,
@@ -87,14 +83,11 @@ struct HandoffSpeech: Sendable {
           && said[start..<start + asked.count].map(\.word) == asked
       })
     else { return nil }
-    let lineStart = said.firstIndex { $0.line == said[start].line } ?? start
-    let from = said[(lineStart...start).contains(ownerTaken) ? ownerTaken : lineStart]
     ownerTaken = said.count
-    return ([Array(lines[from.line][from.token...])] + lines[(from.line + 1)...])
-      .map { $0.joined(separator: " ") }.joined(separator: " ")
+    return lines[said[start].line...].joined(separator: " ")
   }
 
-  private static func words(_ text: some StringProtocol) -> [Substring] {
+  private static func words(_ text: String) -> [Substring] {
     text.lowercased().split { !$0.isLetter && !$0.isNumber }
   }
 

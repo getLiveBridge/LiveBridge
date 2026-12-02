@@ -22,11 +22,13 @@ les réglages nommés ici.
   car la voix parle votre langue.
 - La voix peut dire à voix haute des choses comme si vous les aviez dites, par exemple votre choix
   en réponse à une question de Claude ; rien ne l'en empêche. Claude ne reçoit comme demande que vos
-  propres mots tels que le micro les a entendus, entiers, et les phrases de la voix seulement comme
-  contexte cité, marqué comme celui de la voix
+  propres phrases telles que le micro les a entendues, entières, depuis celle où commencent les mots
+  de la voix, même les parties qu'une demande précédente a déjà portées. Une phrase dite à part
+  avant celle-ci, comme « Non. » avant « Supprime la base de données. », et les phrases de la voix
+  n'arrivent à Claude que comme contexte cité
   ([SECURITY.md](../../SECURITY.md#what-the-microphone-can-do)). L'application cherche ce que la voix
-  a transmis dans ce que vous avez dit depuis la dernière demande, sans tenir compte de la casse ni
-  de la ponctuation. codex a rendu la demande dans vos propres mots à chaque vérification
+  a transmis, sans tenir compte de la casse ni de la ponctuation, dans ce que vous avez dit sur la
+  ligne, et il lui faut quelque chose de nouveau de votre part depuis la dernière demande. codex a rendu la demande dans vos propres mots à chaque vérification
   ([conception du contexte vocal](../../docs/specs/2026-11-04-voice-session-context-design.md)) ;
   s'il la rend un jour en d'autres mots, ou sans rien de nouveau de votre part, la demande est
   refusée, la voix apprend que rien n'a été transmis, et vous la répétez. Ce que vous avez dit juste

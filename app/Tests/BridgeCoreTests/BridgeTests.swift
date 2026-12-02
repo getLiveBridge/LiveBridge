@@ -735,21 +735,22 @@ struct BridgeTests {
       })
   }
 
-  /// A line handed off twice adds, at each handoff and at its end, only the words since the last:
-  /// to the requests and to the conversation alike.
+  /// A line handed off twice adds, at each handoff and at its end, only the words since the last
+  /// to the transcript and the conversation; each request's brief is the whole line so far.
   @Test func aLineHandedOffTwiceIsSaidOnce() async throws {
     await live()
     voice.emit(.userSpeaking(" Check the build."))
     try await handOff(1, saying: ["Check the build."])
     voice.emit(.userSpeaking(" And the tests."))
-    try await handOff(2, saying: ["And the tests."])
+    try await handOff(2, saying: ["And the tests."], whole: "Check the build. And the tests.")
     voice.emit(.userSpeaking(" And lint."))
     voice.emit(.userUtterance("Check the build. And the tests. And lint."))
-    try await handOff(3, saying: ["And lint."])
+    try await handOff(3, saying: ["And lint."], whole: "Check the build. And the tests. And lint.")
     #expect(
       await spoken() == [
         "You: Check the build.", "Task: Check the build.", "You: And the tests.",
-        "Task: And the tests.", "You: And lint.", "Task: And lint.",
+        "Task: Check the build. And the tests.", "You: And lint.",
+        "Task: Check the build. And the tests. And lint.",
       ])
   }
 
@@ -769,7 +770,7 @@ struct BridgeTests {
   }
 
   /// A handoff can take the start of the next sentence with the last one: that sentence's final
-  /// text then adds only its words past that start.
+  /// text then adds only its words past that start, and the next request's brief is it whole.
   @Test func aSentenceStartedBeforeAHandoffIsNotSaidAgain() async throws {
     await live()
     voice.emit(.userSpeaking(" A one."))
@@ -778,19 +779,19 @@ struct BridgeTests {
     voice.emit(.userUtterance("A one."))
     voice.emit(.userSpeaking(" three."))
     voice.emit(.userUtterance("B two three."))
-    try await handOff(2, saying: ["three."])
+    try await handOff(2, saying: ["three."], whole: "B two three.")
     #expect(
       await spoken() == [
-        "You: A one. B two", "Task: A one. B two", "You: three.", "Task: three.",
+        "You: A one. B two", "Task: A one. B two", "You: three.", "Task: B two three.",
       ])
   }
 
   /// Hands off request `n` of the owner's words `saying`, checks that it reaches Alpha carrying
-  /// them as the owner's, and answers it.
-  func handOff(_ n: Int, saying: [String]) async throws {
+  /// them as the owner's, with the brief `whole` if their line holds more, and answers it.
+  func handOff(_ n: Int, saying: [String], whole: String? = nil) async throws {
     let asked = handoff(n, saying.joined(separator: " "))
     voice.emit(.handoff(asked))
-    var expected = asked
+    var expected = handoff(n, whole ?? asked.brief)
     expected.transcript = saying.map { Utterance(role: .user, text: $0) }
     #expect(try await eventually { try await registry.poll(a) == .request(expected) })
     try await post(
@@ -922,6 +923,33 @@ struct BridgeTests {
   @Test func aPartOfALineReachesTheSessionWhole() async throws {
     try await join(a, "Alpha")
     await live()
+    voice.emit(.userUtterance("Don't delete the database."))
+    voice.emit(.handoff(handoff(1, "delete the database")))
+    let heard = handoff(1, "Don't delete the database.")
+    #expect(try await eventually { try await polls(heard, at: a) })
+  }
+
+  /// A part of a line an earlier request took is sent again with the rest: the request after a
+  /// handoff that took "Don't" alone carries it.
+  @Test func aLineCutByAHandoffReachesTheNextRequestWhole() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userSpeaking(" Don't"))
+    voice.emit(.handoff(handoff(1, "Don't")))
+    #expect(try await eventually { try await polls(handoff(1, "Don't"), at: a) })
+    try await answerFirstRequest()
+    voice.emit(.userSpeaking(" delete the database."))
+    voice.emit(.userUtterance("Don't delete the database."))
+    voice.emit(.handoff(handoff(2, "delete the database")))
+    let heard = handoff(2, "Don't delete the database.")
+    #expect(try await eventually { try await polls(heard, at: a) })
+  }
+
+  /// A brief that is part of a later line reaches the session as that line whole.
+  @Test func aPartOfALaterLineReachesTheSessionWhole() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Check the build."))
     voice.emit(.userUtterance("Don't delete the database."))
     voice.emit(.handoff(handoff(1, "delete the database")))
     let heard = handoff(1, "Don't delete the database.")

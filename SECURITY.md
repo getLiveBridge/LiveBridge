@@ -51,13 +51,15 @@ voices.
   another person in the room. Speech-recognition errors pass through as heard.
 - **Claude receives your own words as the request, not the voice's.** On a handoff the app looks
   for the voice's brief, case and punctuation aside, in the words the microphone heard you say on
-  the current line, and the match must reach into what you said since the last request. Claude
-  then gets your recognised lines whole, from the one the match starts in (or from where the last
-  request cut it) through what you are still saying, in place of the brief; never while muted
-  (`HandoffSpeech.ownersWords`). Any other handoff is refused, and the voice is told nothing was
-  handed off. So the voice cannot answer for you with a line the bridge gave it, drop a word you
-  said such as a "don't", add symbols, or hand off again words a request already took. The
-  voice's own lines reach Claude only as quoted context, labelled as the voice's (below). The
+  the current line, and the match must reach into what you said since the last request: a handoff
+  with nothing new from you is refused. Claude then gets your recognised lines whole, from the one
+  the voice's words start in through what you are still saying, parts an earlier request already
+  carried included, in place of the brief; never while muted (`HandoffSpeech.ownersWords`). Any
+  other handoff is refused, and the voice is told nothing was handed off. So the voice cannot
+  answer for you with a line the bridge gave it, add symbols, or send part of a line without the
+  rest of it. A sentence you said on its own before that line, such as "Don't." before "Delete
+  the database.", reaches Claude only in the quoted transcript, not in the request. The voice's
+  own lines reach Claude only as quoted context, labelled as the voice's (below). The
   anchor is OpenAI's transcription of the microphone audio, relayed by codex as your speech; that
   text given to the voice never comes back as your speech is observed, not verified in codex's
   source. Whatever the microphone hears counts, the voice's own speech included if echo

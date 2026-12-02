@@ -19,11 +19,14 @@ settings named here.
   The app cannot tell such a promise from an answer by its words, since the voice speaks your
   language.
 - The voice can say things aloud as if you had said them, such as your choice in reply to
-  Claude's question; nothing makes it stop. Claude receives as the request only your own words as
-  the microphone heard them, whole, and the voice's own lines only as quoted context, labelled as
-  the voice's ([SECURITY.md](../SECURITY.md#what-the-microphone-can-do)). The app looks for what
-  the voice handed off in what you said since the last request, case and punctuation aside. codex
-  reported a request in your own words every time it was checked
+  Claude's question; nothing makes it stop. Claude receives as the request only your own lines as
+  the microphone heard them, whole, from the one the voice's words start in, even parts an earlier
+  request already carried. A sentence you said on its own before that line, such as "Don't."
+  before "Delete the database.", and the voice's own lines reach Claude only as quoted context
+  ([SECURITY.md](../SECURITY.md#what-the-microphone-can-do)). The app looks for what the voice
+  handed off, case and punctuation aside, in what you said on the line, and needs something new
+  from you since the last request. codex reported a request in your own words every time it was
+  checked
   ([voice context design](specs/2026-11-04-voice-session-context-design.md)); if it ever reports
   one in other words, or with nothing new from you, the request is refused, the voice is told
   nothing was handed off, and you say it again. Words said just before a reconnect or a change of

@@ -98,15 +98,16 @@ microphone or Claude:
   in the next request's transcript: every finished line, then the lines still being said. codex's
   own `active_transcript` leaves out lines it moved into its thread past 4 KiB
   ([ADR 0001 (b)](../adr/0001-platform-findings.md)), so it is not read. A line a request took
-  midway adds only its words past that part when it ends, however many handoffs took parts of it.
+  midway adds to the next transcript only its words past that part when it ends, however many
+  handoffs took parts of it; the next request's brief still carries the line whole (below).
   The conversation and the menu follow the same split: a handoff writes the words said since the
   last one above its task, and from then on the menu's growing line and the line's end leave them
   out. A muted handoff takes nothing; a new call starts empty. It also keeps the owner's lines
   since the line opened, finished and still being said, past the line's close (a handoff can land
   as the voice hangs up) until the next line opens. `ownersWords` looks for a handoff's brief,
   case and punctuation aside, in those lines, where it reaches past what the last handoff took,
-  and returns the owner's whole lines from the one the brief starts in (or from where the last
-  handoff cut it); `Bridge` sends those as the request's brief in place of codex's. With no match
+  and returns the owner's whole lines from the one the brief starts in, parts an earlier handoff
+  took included; `Bridge` sends those as the request's brief in place of codex's. With no match
   `Bridge` routes nothing and gives the voice a `[FAILED] LiveBridge` line, as for a muted
   handoff. On GPT-Live codex fills the brief with the voice's last user input, the owner's words
   verbatim; with nothing new from the owner that input is a line the bridge gave the voice, tag
