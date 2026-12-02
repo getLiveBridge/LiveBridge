@@ -38,7 +38,7 @@ export type RequestId = string;
 export type Role = 'user' | 'assistant';
 export type Utterance = { role: Role; text: string };
 
-/** brief: the voice model's self-contained request; transcript: the speech since the last one. */
+/** brief: the owner's recognised words the voice handed off; transcript: the speech since the last one. */
 export type VoiceRequest = { id: RequestId; brief: string; transcript: Utterance[] };
 /**
  * `reply`: the owner's reply to the question Claude is waiting on. `forRequest` is the request

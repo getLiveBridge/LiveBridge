@@ -544,6 +544,7 @@ public actor Bridge: Router {
   /// Starts the attempt that opens the line, in the same turn as the machine's decision to open.
   private func startOpening(preroll: Bool, waits: Bool = true) async {
     lineKnowsSession = false
+    speech.lineOpened()
     await attempt(waits: waits) { await self.openLine(preroll: preroll) }
   }
 
@@ -677,11 +678,15 @@ public actor Bridge: Router {
     guard realtime === controller else { return }
     switch event {
     case .handoff(let request):
-      // While muted the owner cannot speak: a handoff then is the voice's own, made from the
-      // lines it was given, which it reads as the owner's (ADR 0001 (b)). It reaches no session.
+      // Only the owner's own words reach a session, as the microphone heard them, in place of
+      // the voice's brief. While muted the owner cannot speak; and the voice can hand off with
+      // nothing new from them, when codex fills the brief with a line it was given, which it
+      // reads as the owner's (ADR 0001 (b)). Neither reaches a session.
       let isMuted = machine.isMuted
+      let owners = isMuted ? nil : speech.ownersWords(for: request.brief)
       var request = request
-      if !isMuted {
+      if let owners {
+        request.brief = owners
         // What was said since the last request shows above the task it led to; the menu and the
         // line's final text leave it out from now on.
         for line in speech.untaken(growing.lines) {
@@ -689,16 +694,20 @@ public actor Bridge: Router {
         }
         request.transcript = speech.handOff(with: growing.lines)
       }
-      let session = isMuted ? nil : await route(request)
+      let session = owners == nil ? nil : await route(request)
       await send(.handedOff(session))
       if session == nil {
         let why =
           isMuted
           ? "the microphone is muted, so nothing was handed off."
-          : "no Claude Code session is joined."
+          : owners == nil
+            ? "it is not something you said since the last request, so nothing was handed off."
+            : "no Claude Code session is joined."
         await send(.deliver(AnswerShaper.line(.failed, label: "LiveBridge", body: why)))
       }
-    case .userSpeaking(let words): growing.add(words, from: .owner)
+    case .userSpeaking(let words):
+      growing.add(words, from: .owner)
+      speech.hear(words)
     case .userUtterance(let text):
       growing.finish(.owner, with: text)
       record(.owner, speech.finish(.owner, with: text), in: lineSession)
