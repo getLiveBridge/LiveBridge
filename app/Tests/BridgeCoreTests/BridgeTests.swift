@@ -10,10 +10,12 @@ actor FakeVoice: RealtimeControlling {
   var failure: CodexProblem?
   var closes = 0
   var shutdowns = 0
-  nonisolated let events: AsyncStream<RealtimeEvent>
-  private let emitter: AsyncStream<RealtimeEvent>.Continuation
-
-  init() { (events, emitter) = AsyncStream.makeStream() }
+  /// Each controller the bridge runs on this voice reads its own events, as each real one has
+  /// its own codex: a shutdown starts new ones, and the retired reader hears nothing more. Its
+  /// events are not ended, as their end would retire this same voice, running again.
+  private let streams = OSAllocatedUnfairLock(
+    initialState: [AsyncStream<RealtimeEvent>.makeStream()])
+  nonisolated var events: AsyncStream<RealtimeEvent> { streams.withLock { $0.last!.stream } }
 
   /// While set, the next open waits for `releaseOpen()`, as codex takes seconds to answer.
   var holdsOpen = false
@@ -42,9 +44,14 @@ actor FakeVoice: RealtimeControlling {
   func addContext(_ text: String) { added.append(text) }
   var spoken: [String] = []
   func speak(_ text: String) { spoken.append(text) }
-  func shutdown() { shutdowns += 1 }
+  func shutdown() {
+    shutdowns += 1
+    streams.withLock { $0.append(AsyncStream.makeStream()) }
+  }
   func fail(with problem: CodexProblem?) { failure = problem }
-  nonisolated func emit(_ event: RealtimeEvent) { emitter.yield(event) }
+  nonisolated func emit(_ event: RealtimeEvent) {
+    streams.withLock { $0.last! }.continuation.yield(event)
+  }
   /// The owner says `request`'s brief and the voice hands it off, as codex reports a request:
   /// its brief is the owner's own words.
   nonisolated func ask(_ request: VoiceRequest) {
@@ -52,7 +59,7 @@ actor FakeVoice: RealtimeControlling {
     emit(.handoff(request))
   }
   /// codex exited or stopped answering: the events end.
-  nonisolated func end() { emitter.finish() }
+  nonisolated func end() { streams.withLock { $0.last! }.continuation.finish() }
 }
 
 /// A fresh voice for each controller, as the app makes after Stop. While `slow`, each launch
