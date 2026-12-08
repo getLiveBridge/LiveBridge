@@ -4,7 +4,260 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.8]
+
+### Fixed
+
+- The voice can no longer answer for you. With nothing new from you, it had handed off a line the
+  bridge gave it, tag and all, and Claude took it as your reply to its question. A handoff now
+  needs something new from you since the last one, and what it hands off must match words the
+  microphone heard you say. Claude then receives as the request your recognised lines whole, as
+  said by then, from the one those words start in, parts an earlier request already carried
+  included, in place of what the voice handed off; any other handoff is refused, and the voice is
+  told nothing was handed off. Words you add after a handoff reach Claude only with the next
+  request. An earlier sentence said on its own, and the voice's own lines, reach Claude only as
+  quoted context. The voice can still say things aloud as if you had said them, and hand off
+  words you said to it that you did not mean as a request.
+
+## [0.6.7]
+
+### Changed
+
+- Claude's answer to a prompt you sent in the target session, your words or an image or a file
+  alone, is said as a result is, while the call is on: it opens a closed line, or is said on the
+  open line. Before, it went to the voice only as context, with no chime and no notice. What you
+  type still opens nothing, and the answer to a turn you did not start, such as another session's
+  message, stays context, also when you typed into it or answered a question of Claude's in it at
+  the keyboard.
+
+### Fixed
+
+- The `<system-reminder>` blocks the Claude desktop app appends to what you send (its notes on side
+  sessions, with their ids and reports) no longer reach the voice as your words, and a prompt of
+  them alone is not taken for yours.
+- The conversation shows the words you said before a handoff above its Task line. A line you
+  were still saying when the voice handed off was written only when it ended, so it showed
+  below the task it led to.
+
+## [0.6.6]
+
+### Fixed
+
+- Settings opens in front of other apps' windows. When macOS did not bring LiveBridge to the
+  front, the Settings window opened beneath the app you were in, so choosing Settings seemed
+  to do nothing.
+
+## [0.6.5]
+
+### Fixed
+
+- A result that opens the line is said to the end. The line knew the voice was speaking only from
+  its text, which GPT-Live-1.1 sends about 12 seconds after it starts to speak, so a line a result
+  opened closed at the first-word wait with the voice in mid-sentence and the result left
+  unheard. The audio page now hears the voice's own sound: while it plays, the line stays open (up
+  to the wait for sound without words) and a held result waits for it to stop.
+
+### Changed
+
+- **Wait for a first word on a line a result opened** is 10 seconds by default, up from 5: the
+  voice starts only once it has read what the line was given, which takes longer for a long
+  result. A value you saved in Settings stays as it is.
+
+## [0.6.4]
+
+### Fixed
+
+- A long request now reaches Claude whole. Past about 4 KB of speech since the last request
+  (about 2,000 characters of Russian or 4,000 of English), codex moved the finished
+  lines out of the transcript it hands on, so Claude got the voice's brief and only the last
+  words you said. The app now quotes every line it heard since the last request, the one you
+  are still saying included, and a line handed on midway is not quoted again with the next.
+
+## [0.6.3]
+
+### Changed
+
+- Tested with codex 0.172.0, whose voice is GPT-Live-1.1 (codex 0.171.0 and later): LiveBridge
+  needs no change for it, and the README's Requirements name 0.172.0. Update codex
+  (`brew upgrade --cask codex` or `npm install -g @openai/codex`) to talk to the new voice.
+
+## [0.6.2]
+
+### Fixed
+
+- A handoff the voice makes while the call is muted no longer reaches a session. With the
+  microphone off you cannot have asked for it: the voice had read a line Claude sent, which it
+  takes as yours, and handed it on as a request. The voice is now told nothing was handed off.
+
+## [0.6.1]
+
+### Changed
+
+- The target session polls the app five times a second only while the call is on; with the call
+  off it polls once a second, as the others do, so a session with no call wakes the app and itself
+  a fifth as often. With the call off, Start's ask for a summary, a **Load context** press and a
+  model check reach the mod up to 0.8 s later than in 0.6.0, well within the line's
+  [wait for a summary](docs/architecture/overview.md#the-wait).
+- **Show Debug Files** in the menu's **Feedback & Support** has no ellipsis any more, as in
+  Settings: it opens the folder and asks nothing more.
+
+### Fixed
+
+- A setting of the wrong type in `settings.json`, such as a hand-edited `"silenceSeconds": 7.5`
+  or `"20"`, no longer resets every setting: that one takes its default, and the voice, the
+  prompt and the rest are kept.
+- **Uninstall LiveBridge…** no longer says "Nothing was changed" when it cannot move the app to the
+  Trash and macOS does not let it put back the login item it removed first: it says the login item
+  could not be restored, and that **Open at login** in Settings or System Settings ▸ General ▸
+  Login Items turns it on again.
+- A summary that fails is no longer asked for again by itself. After an ask the mod answers with
+  no summary and a failure, neither a change of target during the call nor a line that opens asks
+  that session again until a turn of it arrives, typed or by voice, or the next Start, so a long
+  call no longer sends the same transcript, up to 120,000 characters, to the summary model at
+  every line. **Load context** still asks, and the menu offers it then. An ask already answered is no longer handed to the mod
+  again. `/clear` during a call no longer asks the session ahead as if the target had changed, nor
+  lets a line wait for the summary again when the call had spent that wait, and **Context loaded**
+  survives it.
+- A session whose transcript the mod cannot turn into text now reports the summary as failed with
+  **transcript-unreadable**, before any model is asked, and logs the error in the session, instead
+  of failing with no reason.
+- A summary still being written when you run `/clear` is stale, as one a gap crossed is: the band
+  no longer says **Context sent** for it, and an older app no longer gets the old conversation's.
+- A summary that went stale while its first model failed (a gap, or `/clear`) no longer asks the
+  fallback model for one nobody will use.
+- Debug mode no longer overwrites a call's CSV with the next call's when both start in the same
+  second: the second file's name ends in `-2`.
+
+## [0.6.0]
+
+### Added
+
+- Settings sets how long the line stays open in quiet: **Silence before the line closes** (20
+  seconds by default), **Wait for a first word on a line a result opened** (5 seconds) and **Sound
+  without words before the line closes** (90 seconds), each from 0 to 300 seconds. 0 switches the
+  silence or the sound without words off, and a first-word wait of 0 waits as long as the silence,
+  so with all three at 0 quiet never closes the line, which stays open and billed. A timer turned
+  on starts at once on a quiet open line. The defaults are the old fixed values, so nothing changes
+  until you change them.
+- **Connect over TCP**, in Settings under Line, off by default: if the voice breaks up on a poor
+  connection, turn it on and the line prefers the media server's TCP route (port 443 in the answers
+  seen) to UDP, which can turn breakups into short pauses; it can still fall back to UDP. Changing
+  it while a line is open asks first, then opens the line again over the new transport, still
+  waiting for what it was waiting for.
+- The menu's **Quick Settings** submenu holds five of Settings' switches as checkmark items:
+  **Connect over TCP**, **Play sounds for requests and answers**, **Notify when a result is
+  waiting**, **Pause sync while the call is stopped** and **Load a session's context on its first
+  call**. Each is the setting itself, so a change in the menu or in Settings shows at once in the
+  other, and Connect over TCP asks before reconnecting an open line, as in Settings.
+- The menu's **Feedback & Support** submenu holds **Report a Bug…** (the repository's bug report
+  form), **LiveBridge Website** and **Star LiveBridge on GitHub**.
+- **Debug mode**, in Settings under General and as **Debug Mode** in **Feedback & Support**, off by
+  default, in every build: during a call it writes a row a second of the voice's network numbers,
+  one CSV per call, under `debug/call-stats` in LiveBridge's data folder; no audio, no transcript,
+  no session names, and nothing leaves the Mac. **Show Debug Files** opens the folder. The
+  numbers include which transport the line took (`onTcp`).
+- **Uninstall LiveBridge…**, in **Feedback & Support** of the copy in `/Applications`, asks, then
+  moves the app to the Trash, or says why it cannot and changes nothing; then every session leaves
+  LiveBridge, so `/live` turns off, LiveBridge removes its login item and microphone permission and
+  quits, and the files it keeps go to the Trash. It copies the command that removes the Claude Code
+  mod for you to run.
+- **Summary model**, in Settings under Context: Haiku 5.5 (the default), Sonnet 5.5 or Opus 5.5
+  writes the summary the voice gets as context, always at low effort, on your Claude usage. If
+  another model fails, Haiku 5.5 writes it instead, unless that model ran out of time, and a line
+  under the setting says so; if no model writes one, it says why, or that the session's transcript
+  could not be read. When a summary fails, the session's band says **Context failed**.
+  **Custom…** takes a model id, refusing text that cannot be one (with a space, say, or over 128
+  characters), which a joined session checks with one short request before it is saved.
+
+### Changed
+
+- The Settings window has four tabs in its toolbar: **General** (notifications, Open at login,
+  updates and debug mode), **Voice** (the voice, the prompt and the sounds), **Line** (the line's
+  timers and Connect over TCP) and **Context** (sync and the summary model).
+- **Star LiveBridge on GitHub** moved from the menu's foot into **Feedback & Support**.
+
+- While Claude works, the menu bar icon shows dots turning in depth, three and then four, which
+  gather into one between turns, for thinking, in place of a turning ring, which read as loading;
+  the session's row in the menu shows an ellipsis in place of turning arrows.
+- During a call, while the target's summary is on its way, the menu bar icon shows a
+  three-quarter ring turning once a second, still when macOS is set to reduce motion. A problem
+  or a waiting approval shows instead of it; it shows instead of unheard results or Claude working.
+- While the call is stopped, the menu bar icon no longer shows that a session's Claude is working;
+  the session's row in the menu still says so. A waiting approval still shows.
+- Summaries are written by Haiku 5.5 by default, on an update too, in place of the session's own
+  model at the session's own effort. The model reads the session's transcript with tool output,
+  thinking and system reminders left out, but not text that quotes them, cut to 120,000
+  characters. Unlike the fork, it does not wait for a
+  turn of a resumed or new Claude Code process to end ([BR-003](docs/bugs/BR-003.md), for an app
+  and a mod of this release). Where Claude Code's provider does not offer Haiku 5.5, the session gets no
+  summary ([known limitations](README.md#known-limitations)).
+- A line no longer reaches the voice before its context: for a session on a mod of this release,
+  the line waits for the summary in flight before it connects, while what you say is recorded and
+  queued on the Mac, then opens with the summary in its seed and plays what you said. It opens
+  without one 10 seconds after the ask, or as soon as the mod answers with none; an answer with none,
+  or a line that waits the 10 seconds, ends that session's waits until the next Start
+  ([the wait](docs/architecture/overview.md#silent-hang-up)). Such a session is asked at
+  Start and when the target changes during the call, so the summary is often in before you speak;
+  a line that opens while that ask is on its way joins it, and the mod writes one summary for both,
+  or writes it again if it lost it (it restarted, or the app did). A failing summary is reported
+  once for each write, and the next line that needs it asks, and may report, again. A session on
+  an older mod is asked when its line opens and is not waited for, as before.
+- The menu's **Load context** reads **Loading context…**, disabled, while any summary of the target
+  is on its way from a mod of this release, whatever asked for it (Start, a new target, a line or
+  a press), not only after a press; it waits until the summary arrives or the mod's 60 seconds from
+  the ask pass. For a session on an older mod, a press no longer shows **Loading context…**. A summary that arrives shows **Context loaded** for a
+  moment, whatever asked for it; an empty answer goes back to **Load context** without it.
+- The target session polls the app five times a second, call on or off, and the others still once
+  a second, so a summary ask reaches it up to 0.8 s sooner; its title is still read once a second.
+- A session's band draws a call phase it does not know, from a later app, as **Connecting**, where
+  it could not draw the band before.
+- The mod answers every summary ask from this app, with an empty summary when it has none, and
+  each ask carries a number that its answer repeats, so a summary written before a gap the app
+  has heard of is not taken for a fresh one, nor one written across a gap the mod noted and had
+  not yet reported ([the wire](docs/architecture/overview.md#the-wire)). An older app or mod sends no number and still guesses ([BR-002](docs/bugs/BR-002.md)).
+
+### Deprecated
+
+- The mod's fork of the session's own model, kept only for an app that names no summary model. It
+  is removed in the first mod release after the app that names one has been the oldest supported
+  app for one release.
+
+### Fixed
+
+- The Settings window no longer runs past the bottom of a small screen: it is never taller than
+  the screen above the Dock and below the menu bar, and a tab taller than that scrolls.
+
+## [0.5.0]
+
+### Added
+
+- The app installs with Homebrew from LiveBridge's own tap:
+  `brew install --cask getlivebridge/tap/livebridge`.
+- Each release from v0.2.0 on carries its disk image's build attestation as
+  `LiveBridge.dmg.sigstore.json`.
+  Adding `--bundle LiveBridge.dmg.sigstore.json` to the README's whole `gh attestation verify`
+  command checks the image against that file instead of the copy GitHub stores.
+- **Load a session's context on its first call**, in Settings under Sync, on by default: a line
+  that opens for a session the voice has no summary for asks for one even while **Pause sync
+  while the call is stopped** is on or the session is paused, so an old chat or a chat after **New
+  conversation** starts with its context. That summary is written from the whole transcript,
+  paused text included, and goes to OpenAI; after it, the pause works as before. If the pause was
+  on when you update (or you had turned off the automatic summary, which became the pause), this
+  stays off; you can turn it on in Settings. A session still marked paused from an earlier pause,
+  with the pause off when you update, is not covered: the setting is on, and that session's first
+  summary carries what you paused.
+
+### Changed
+
+- The disk image and the app inside it are signed with LiveBridge's Developer ID and notarized
+  by Apple, so macOS opens the download after its usual question instead of blocking it until
+  **Open Anyway**. The release fails rather than ship without the signature.
+- With the Developer ID, the microphone permission should carry over from one release to the
+  next. The first update from 0.4.2 or earlier, which were signed ad hoc, asks for it once more.
+- `scripts/build-app.sh --package` is `--package-app` then `--package-dmg`, and signs with
+  `LIVEBRIDGE_SIGN_IDENTITY` when it is set; without it the app is signed ad hoc and the image
+  left unsigned, as before.
+  `scripts/notarize.sh` notarizes and staples either half.
 
 ## [0.4.2]
 
@@ -108,7 +361,7 @@ conversations and paused marks; the in-app update never goes back.
 
 - The conversation kept for each session holds its last 64 lines instead of 24.
 - **Load context automatically when a line opens** is gone from Settings. A line now loads a summary
-  by itself when the voice lacks part of the session ([when](README.md#the-band-and-the-menu)). An
+  by itself when the voice lacks part of the session ([when](docs/guide.md#the-band-and-the-menu)). An
   owner who had turned it off gets **Pause
   sync while the call is stopped** turned on at the update, so summaries stay by hand; turns typed
   while the call is on now sync all the same.
@@ -235,7 +488,7 @@ conversations and paused marks; the in-app update never goes back.
   GitHub CLI: it verifies the image's attestation, pinned to the release workflow, the tag and
   GitHub-hosted runners, checks the app inside, waits for Claude to finish a voice request,
   updates the mod, swaps the app in one step and reopens it. The README's
-  [Updating](README.md#updating) says what to expect.
+  [Updating](docs/guide.md#updating) says what to expect.
 - The menu's Conversation submenu shows each request the voice hands to Claude as a **Task**
   line, between what you said and the voice's reply.
 

@@ -3,8 +3,9 @@
 Thanks for helping. Issues and pull requests are welcome; for anything larger than a fix, open
 an issue first so we can agree on the shape. The issue forms ask for what a report needs (your
 macOS, LiveBridge commit, Claude Code and codex versions, and what the band or menu showed), and
-the pull request template asks what changed, why, how you tested it, and whether
-`scripts/check.sh` passed. Report a vulnerability privately, as [SECURITY.md](SECURITY.md)
+the pull request template asks what changed, why, how you tested it, whether
+`scripts/check.sh` passed, and which parts a tool generated
+([AI-assisted contributions](#ai-assisted-contributions)). Report a vulnerability privately, as [SECURITY.md](SECURITY.md)
 says, not in an issue. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Layout
@@ -14,8 +15,9 @@ says, not in an issue. Everyone taking part follows the [Code of Conduct](CODE_O
 | `app/` | The SwiftPM package: `BridgeCore` (pure logic, tested without codex, a microphone or Claude) and `LiveBridge` (the menu bar app and its invisible audio page). |
 | `plugin/` | The Claude Code mod `livebridge`. `hooks/register.tsx` is wiring only; the other `hooks/*.ts` modules are pure. |
 | `wire/fixtures/` | One JSON file per message between the mod and the app: the shared oracle both sides test against. |
+| `wire/summary-budget.json` | The time the mod allows a summary, which both sides test their constant against, and the time it allows Settings' model check, which the app's wait must outlast. |
 | `scripts/` | `check.sh` (every check CI runs but the floor run), `check-mod.sh` (the mod's engine-facing half), `check-floor.sh` (that half on the lowest Claude Code the README promises), `build-app.sh` (build, install, uninstall, package), `smoke.sh` (end to end). |
-| `docs/` | [Architecture](docs/architecture/overview.md) and [ADRs](docs/adr/); the rest is the stayfixed scaffold (below). |
+| `docs/` | The user guide the README links to ([guide.md](docs/guide.md), [privacy.md](docs/privacy.md), [known-limitations.md](docs/known-limitations.md)) and the translations of all four (`i18n/`); [architecture](docs/architecture/overview.md) and [ADRs](docs/adr/); the rest is the stayfixed scaffold (below). |
 
 ## Where to start
 
@@ -52,9 +54,11 @@ redactor), with their tests in `app/Tests/BridgeCoreTests`.
 
 The Claude Code adapter is the mod in `plugin/`: `hooks/register.tsx` wires it to Claude Code's
 mod API (the `/live` command, `prompt.submit`, the band), `hooks/link.ts` talks to the app and
-runs the one-second poll, `hooks/prompt.ts` and `hooks/turns.ts` decide which turns answer a
-voice request and what each posts back, and `hooks/title.ts` reads the session's title from
-Claude Code's session registry. An adapter for another agent speaks the same wire: it joins, polls
+runs the poll (at [the rate the overview gives](docs/architecture/overview.md#components)), `hooks/prompt.ts` and
+`hooks/turns.ts` decide which turns answer a voice request and what each posts back,
+`hooks/summaries.ts` runs the summary sends (the summary it keeps, the send in flight, the asks that
+join it and what crosses it; [the summary](docs/architecture/overview.md#a-numbered-ask)), and
+`hooks/title.ts` reads the session's title from Claude Code's session registry. An adapter for another agent speaks the same wire: it joins, polls
 `GET /v1/next` and posts its answers, activity and context, on the routes listed under
 [the wire](docs/architecture/overview.md#the-wire).
 `app/Tests/Smoke/fake-session.mjs`, a plain Node script that plays a session for the smoke test,
@@ -81,12 +85,12 @@ answer also needs changes to the audio page.
   Glass needs Xcode 26 or later; with an older Xcode the menu's buttons fall back to bordered
   capsules and the app shows only its classic icon.
 - Node 26, for the mod's checks and the audio page's tests. `scripts/check.sh` installs the
-  mod's development dependencies, TypeScript and `@types/node`, with `npm ci`.
+  mod's development dependencies, TypeScript, `@types/node` and fast-check, with `npm ci`.
 - Claude Code, for the mod's engine-facing half (below).
 
 Dependabot (`.github/dependabot.yml`) proposes weekly updates of the workflows' pinned actions
 and the mod's development dependencies, each version a week after its release; CI passes before
-one is merged.
+one is merged. It leaves the two Claude Code lockfiles under `.github/` alone, as its header says.
 
 ## Checks
 
@@ -98,8 +102,9 @@ It runs `swift format lint --strict`, the Swift build and tests, the shell and a
 tests, the type check and unit tests of the mod's pure modules, and, when `claude` is on your
 `PATH`, the type check of the mod's engine-facing files, `claude plugin validate` and `claude
 plugin test`. Without `claude` the script says that half was not checked and still passes; CI
-installs Claude Code (a pinned version) on the Xcode 27 macOS runner and runs the same script,
-which fails there if `claude` is missing.
+installs Claude Code (the version `.github/claude-code` pins, by hash; to move it, change that
+folder's `package.json` and run `npm install --package-lock-only` there) on the Xcode 27 macOS
+runner and runs the same script, which fails there if `claude` is missing.
 
 CI then runs the engine-facing half again on the lowest Claude Code the README promises, so the
 mod's type check, validation and tests must pass on that version; a need none of them reach still
@@ -110,8 +115,13 @@ scripts/check-floor.sh
 ```
 
 It reads the version from the `Claude Code` line under Requirements in `README.md`, the number's
-home, and downloads that version to a temporary folder. To change the floor, change that line;
-`check.sh` then fails until every other copy says the same.
+home, and installs it in `.github/claude-code-floor` with `npm ci` from that folder's lockfile,
+pinned by hash. To change the floor, change that line, set the same version in that folder's
+`package.json` and run `npm install --package-lock-only` there; `check.sh` fails until every copy
+says the same.
+
+A pull request that changes only documents (`scripts/ci-documents-only.sh` lists them) skips both
+runs and counts as passed; a change to a comment in code does not. Every push to `main` runs them.
 
 The end-to-end smoke test drives the real codex and spends your ChatGPT plan's realtime voice;
 the header of `scripts/smoke.sh` says how much and what a pass is:
@@ -135,12 +145,56 @@ differ (`scripts/tests/release-guards.test.sh` for the `ref`).
 
 Push the tag right after the release pull request merges: until it exists, the marketplace on the
 default branch names a tag that does not, and installing or updating the mod fails. Pushing the
-tag `v<version>` runs `.github/workflows/release.yml` on a GitHub-hosted macOS runner: it refuses
-a tag that does not match `Info.plist` or the marketplace's `ref`, builds the image with `scripts/build-app.sh --package`,
-attests it, and creates the tag's Release with `LiveBridge.dmg` attached. The app's in-app update
-verifies that attestation pinned to this workflow, the tag and GitHub-hosted runners
-([SECURITY.md](SECURITY.md#what-an-update-installs)), so a release built any other way does not
-install.
+tag `v<version>` runs `.github/workflows/release.yml` on a GitHub-hosted macOS runner, in the
+`release` environment, once the owner approves the run: it refuses a tag that does not match
+`Info.plist` or the marketplace's `ref`, and fails when a secret below is missing. It builds and
+signs the app with the owner's Developer ID (`scripts/build-app.sh --package-app`), has Apple
+notarize it and staples the ticket (`scripts/notarize.sh`), does the same for the disk image
+built from it (`--package-dmg`), attests the stapled image, and creates the tag's Release with
+`LiveBridge.dmg` and its attestation, `LiveBridge.dmg.sigstore.json`, attached. The app's
+in-app update verifies that attestation pinned to this workflow, the tag and GitHub-hosted
+runners ([SECURITY.md](SECURITY.md#what-an-update-installs)), so a release built any other way
+does not install. Without an Apple account, `scripts/build-app.sh --package` still builds the
+image from the same source, with the app signed ad hoc, the image unsigned and nothing
+notarized.
+
+Approve a release run only when its commit is the release merge on `main`: the approval screen
+does not show the workflow, and a `v*` tag on any other commit runs that commit's own
+`release.yml` with the Developer ID. A tag ruleset that lets only the owner create `v*` tags
+narrows who can start such a run.
+
+On release day, once the Release exists, move the tap's cask
+([getLiveBridge/homebrew-tap](https://github.com/getLiveBridge/homebrew-tap)) to the new
+version. For the first release after 0.4.2, also drop its caveat that the app is signed ad hoc,
+not notarized, and needs **Open Anyway**.
+
+### The release environment (once, by the owner)
+
+The Apple Developer Program's account holder does this; nothing of it is in the repository.
+
+1. **The certificate.** In Xcode, Settings > Accounts > the team > Manage Certificates > + >
+   **Developer ID Application**. In Keychain Access, under My Certificates, export
+   "Developer ID Application: …" with its private key as a `.p12`, with a strong password.
+2. **The notary key.** In App Store Connect, Users and Access > Integrations > App Store
+   Connect API > **Team Keys**, generate a key with the Developer role. Download its
+   `AuthKey_<id>.p8` (it downloads only once) and note its Key ID and the Issuer ID above the
+   list.
+3. **The environment.** In the repository's Settings > Environments, create `release`. Under
+   Deployment branches and tags choose Selected branches and tags and add the tag rule `v*`;
+   tick Required reviewers and add yourself (leave Prevent self-review off).
+4. **The secrets**, as environment secrets of `release`, from the folder holding the two files:
+
+   ```sh
+   base64 -i developer-id.p12 | gh secret set MACOS_CERTIFICATE --env release --repo getLiveBridge/LiveBridge
+   gh secret set MACOS_CERTIFICATE_PASSWORD --env release --repo getLiveBridge/LiveBridge
+   base64 -i AuthKey_<id>.p8 | gh secret set NOTARY_KEY --env release --repo getLiveBridge/LiveBridge
+   gh secret set NOTARY_KEY_ID --env release --repo getLiveBridge/LiveBridge
+   gh secret set NOTARY_ISSUER_ID --env release --repo getLiveBridge/LiveBridge
+   ```
+
+   `gh secret set` without a pipe asks for the value, so it stays out of the shell's history.
+   Keep the `.p12` and the `.p8` somewhere safe, or delete them; a new certificate or key means
+   setting its secrets again.
 
 ## Running the app while you work
 
@@ -160,6 +214,38 @@ CFFIXED_USER_HOME=/tmp/lb scripts/build-app.sh --run   # keep its files out of y
 `CFFIXED_USER_HOME` to the socket as the app does, so `CFFIXED_USER_HOME=/tmp/lb claude
 --plugin-dir plugin` talks to the app started with the same variable.
 
+Every build, not only a debug one, logs a line at debug level in the category `summary` for each
+summary answered within two minutes of its ask: `askedFor`, the milliseconds the ask took;
+`stale`, whether the answer was stale (asked before a gap or a forget, or posted for an ask other
+than the open one, so it is ignored); `hadSummary`, whether it had text; `model`, the model's name
+(`custom` for an id you typed, `fork` for a summary the session's own fork wrote), the fallback's
+when the model asked for failed, and none when the transcript could not be read; `waited`, the
+milliseconds the line waited for it, when one did, from when that line began to wait (a reconnect
+keeps that start; Stop, Start and a change of target drop it); then, when the post carries them, its stats: `duration` in milliseconds, `transcriptChars`, `inputTokens` and
+`outputTokens`. A post for an ask other than the open one has no `askedFor` and no `model`: the app
+keeps only the open ask's record. It holds no summary text. Add `--debug` to the `log stream` command above and filter on `category == "summary"`.
+
+### Reading debug mode's numbers
+
+For when the voice breaks up: was it the network? Turn on **Debug mode** in Settings' General tab,
+or **Debug Mode** in the menu's **Feedback & Support**, in any build. While a line is open, it adds
+a row once a second to a CSV in `~/Library/Application Support/LiveBridge/debug/call-stats/`, one
+file per call; **Show Debug Files** opens the folder. It holds the time and numbers from WebKit's
+`getStats()` only: no audio, no transcript, no session names, and nothing leaves the Mac.
+
+Note the time of the glitch and find its row. `line` changes when the line reopens, and the
+counters restart with it. All columns but `jitter` are running totals, so compare a row with the
+one before, and ignore a line's first row, where concealment is only start-up.
+
+- `packetsLost` jumping at that moment points to the network.
+- `packetsDiscarded`, `jitter`, or `concealedSamples` minus `silentConcealedSamples` rising without
+  loss means audio arrived late or not at all: the network or the server, which these numbers
+  cannot separate.
+- `onTcp` is 1 while the line runs over TCP and 0 over UDP: with Settings' **Connect over TCP**
+  on, a 0 means the line fell back to UDP.
+- Clean numbers rule out delivery of the incoming audio. That leaves what the server generated and
+  the local audio output (Bluetooth, echo cancellation), which these numbers cannot separate either.
+
 ## Conventions
 
 - One behaviour, one test, and a failing test before the change that makes it pass.
@@ -170,6 +256,14 @@ CFFIXED_USER_HOME=/tmp/lb scripts/build-app.sh --run   # keep its files out of y
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat`, `fix`,
   `docs`, `test`, `build`, `chore`, …), one logical change each.
 - Write for a reader who has not seen the code: short sentences, the reason before the detail.
+
+## AI-assisted contributions
+
+You may use coding assistants. In the pull request, say which parts a tool generated, and
+confirm that you ran `scripts/check.sh`, read every changed line and can explain each of them.
+Pull requests whose authors cannot answer a reviewer's question about their own code are closed.
+Issues and comments must be written or checked by their author: do not paste model output you
+have not reviewed.
 
 ## stayfixed
 

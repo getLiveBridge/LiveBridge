@@ -35,7 +35,7 @@ flowchart LR
   Codex -- stdio --> CodexProc
   CodexProc -- signalling --> OpenAI
   Audio -- "WebRTC audio + data channel" --> OpenAI
-  Mod -- "HTTP/1.1, 1 poll per second" --> Server
+  Mod -- "HTTP/1.1, 1 poll per second, 5 for the target during a call" --> Server
   Mod -- "prompt.submit" --> Claude
 ```
 
@@ -45,8 +45,9 @@ microphone or Claude:
 - `CallMachine`: the call's phase — `off`, `listening` (microphone and local voice detection only),
   `connecting`, `live` (a realtime session is open) — and the effects of each event. It also keeps
   `isMuted`, orthogonal to the phase: while muted the microphone is released, speech is ignored, and
-  a result from Claude still opens the line. Mute closes no line. It ends the owner's speech only if
-  they were speaking; then an open line's silence is counted from Mute (20 s), as if they had
+  a result from Claude still opens the line. A handoff while muted reaches no session, since the owner
+  cannot have spoken it: `Bridge` routes none and gives the voice a `[FAILED] LiveBridge` line instead. Mute closes no line. It ends the owner's speech only if
+  they were speaking; then an open line's silence is counted from Mute, as if they had
   stopped speaking when they pressed it, and a line that was already quiet closes when it would have
   without Mute. A handoff whose answer is still awaited can still keep a line open, up to 120 s
   after the handoff, as without Mute. Stop and an audio failure reset it. It is pure; `Bridge` runs
@@ -87,11 +88,30 @@ microphone or Claude:
   covers from here, and words past it stay as the start of that speaker's next line: the owner's
   next sentence can start seconds before the last one's final text. A delta names only a role, so
   words that do not match the final text cannot be told apart and all go, until that speaker's next
-  words. Growing words are never saved and never seed the voice, and any close of the line ends
-  them, so a line that closes before its final text leaves nothing. A reply cut off with no final
+  words. Growing words are saved only when a handoff takes them (`HandoffSpeech`), and any close
+  of the line ends them, so a line that closes before its final text leaves only what a handoff
+  took. A reply cut off with no final
   text, if codex does that, would stay below the owner's line and join the next reply until a final
   text. So the menu is as late as codex's deltas, not its final text
   ([ADR 0001 (r)](../adr/0001-platform-findings.md)).
+- `HandoffSpeech`: the call's speech since the last request, word for word, which `Bridge` puts
+  in the next request's transcript: every finished line, then the lines still being said. codex's
+  own `active_transcript` leaves out lines it moved into its thread past 4 KiB
+  ([ADR 0001 (b)](../adr/0001-platform-findings.md)), so it is not read. A line a request took
+  midway adds to the next transcript only its words past that part when it ends, however many
+  handoffs took parts of it; the next request's brief still carries the line whole (below).
+  The conversation and the menu follow the same split: a handoff writes the words said since the
+  last one above its task, and from then on the menu's growing line and the line's end leave them
+  out. A muted handoff takes nothing; a new call starts empty. It also keeps the owner's lines
+  since the line opened, finished and still being said, past the line's close (a handoff can land
+  as the voice hangs up) until the next line opens. `ownersWords` looks for a handoff's brief,
+  case and punctuation aside, in those lines, where it reaches past what the last handoff took,
+  and returns the owner's whole lines from the one the brief starts in, parts an earlier handoff
+  took included; `Bridge` sends those as the request's brief in place of codex's. With no match
+  `Bridge` routes nothing and gives the voice a `[FAILED] LiveBridge` line, as for a muted
+  handoff. On GPT-Live codex fills the brief with the voice's last user input, the owner's words
+  verbatim; with nothing new from the owner that input is a line the bridge gave the voice, tag
+  and all, or one seeded from an earlier line, and the voice answered for the owner with it.
 - `RealtimeSession`: one ephemeral, read-only codex thread per realtime session; it refuses to go
   on unless codex reports every MCP server disabled, interrupts every codex turn and declines
   every request codex sends.
@@ -140,15 +160,26 @@ reading into the menu's row and tooltip.
 
 **The mod** (`plugin/`) declares `/live`, joins the bridge under the session's title (the
 desktop's own, read from Claude Code's session registry, or the folder's name while it has none)
-and joins again when that title changes, polls it once a second, submits each voice request to
-the session as a prompt, and posts the turn's answer back. It tells voice turns from typed and
+and joins again when that title changes, polls it once a second (the target five times a second
+while its last poll said the call is on, so a summary ask during a call reaches it sooner; with the
+call off it polls once a second too and learns that a call began only from its next poll, so
+Start's ask reaches it up to 0.8 s later than in 0.6.0, well within the line's
+[wait for the summary](#the-wait), and so do a **Load context** press and a model check; the title is still read once a second, and a
+poll in between writes the band only when what it draws changed), submits each voice request to the session
+as a prompt, and posts the turn's answer back. It tells voice turns from typed and
 background ones by the request marker on the prompt's last line and by the `prompt.submit`
 origin. It posts every other main-loop turn to the app as synced lines (`POST /v1/sync`; a
 background turn inside the follow-up window posts its answer as an update instead): the
 owner's prompt at the turn's start, but only when its origin is `composer`, the only kind taken
-to be a person typing ([ADR 0001](../adr/0001-platform-findings.md), item m): observed in a
-terminal, **inferred and not observed in the desktop app**, so a prompt typed there may arrive as
-`sdk` and go unrecorded with no gap marked. Another kind is not the owner's, and its answer is
+to be a person typing ([ADR 0001](../adr/0001-platform-findings.md), item m), observed in a
+terminal and in the desktop app, its text without the whole `<system-reminder>…</system-reminder>`
+blocks a client appends (exactly those two tags, in lower case; a block nested in another or left
+open stays in, in part or whole). The line is the owner's prompt (`prompt`) when words of theirs
+are left or the engine names an attachment (`attachments`), so a prompt of reminders alone is
+not; text the owner types into a running turn is their line under that turn, never its prompt,
+and when it gets a turn of its own, that turn's lines go under the first one too, so its answer is
+said only when the first turn was the owner's.
+Another kind is not the owner's, and its answer is
 Claude's; that `bridge` is Remote Control is the type's wording, not observed. Claude's final answer
 goes at the turn's end.
 Hooks post in the order they ran, in a queue of their own beside the poll's, and wait for it at
@@ -164,12 +195,9 @@ buttons Start/Stop (Mute/Unmute beside Stop, drawn only when the status carries 
 `· muted` marker beside the phase) and Talk here, with the problem sentence on a row of its own.
 A surface that has drawn no band for 3 s while the session is joined is asked for it again, and
 `/live` in a joined session asks every surface for it. Start makes the session the target and
-starts the call; the line the app opens then asks the target for its summary when the voice would
-lack part of the session (it has none, a turn did not arrive, the lines since the summary no
-longer all fit the seed, or the mod does not sync), unless the pause setting is on or the session
-is *paused*. The mod writes it (none for a session with no prompt yet; the last one again, with
-no model call, until any main-loop turn completes, or `/clear`), with a
-short note in the band while it goes. Talk here shows only while the call talks to another session,
+starts the call. The mod writes the target's summary when the app asks for it
+([the summary](#the-summary)), with a short note in the band while it goes. Talk here shows only
+while the call talks to another session,
 and moves it here. When the socket does not answer, it opens `/Applications/LiveBridge.app`, where
 both install routes put it, with `open -g`, and falls back to `open -g -b <bundle id>`.
 
@@ -184,14 +212,15 @@ that both test suites parse.
 
 | Route | Body or reply |
 |---|---|
-| `POST /v1/join` | `sessionId`, `title`, `replaces` after `/clear`, `modVersion` from the mod's plugin.json, `syncs` (the mod posts sync lines) and `missed` (a turn did not arrive); an upsert that also refreshes liveness |
+| `POST /v1/join` | `sessionId`, `title`, `replaces` after `/clear`, `owner` (the owner typed `/live`, so the join brings back a session the owner removed), `modVersion` from the mod's plugin.json, `syncs` (the mod posts sync lines), `missed` (a turn did not arrive) and `writesSummaries` (the mod writes summaries with the model the app names); an upsert that also refreshes liveness |
 | `POST /v1/leave` | `sessionId`; a request it leaves open fails |
-| `GET /v1/next?sessionId=` | the status and at most one piece of work: a request, a reply to Claude's question (`forRequest` names the request the turn's answer now belongs to) or a context ask |
+| `GET /v1/next?sessionId=` | the status and at most one piece of work: a request, a reply to Claude's question (`forRequest` names the request the turn's answer now belongs to), a context ask, or a model check (`checkModel`: `id`, `model`), sent only to a session whose join said `writesSummaries` |
 | `POST /v1/answer` | `id`, `status` (`ok`, `failed`, `question`, `update`), `text`, `reason` |
 | `POST /v1/activity` | `idle`, `working` or `approval`; `question` with `approval` is what Claude asks the owner in a main-loop turn (none: a permission prompt), `text` what Claude wrote in the step that pauses, `turn` the main-loop turn it belongs to: `{ id, request? }`, `request` being the voice request the turn's answer belongs to; absent between turns and from a released mod |
-| `POST /v1/sync` | `sessionId`, `turn`, `kind` and `text`: a line of a main-loop turn. A voice turn posts its `start`, what is typed into it and the mod's lines; its answer goes by `/v1/answer`. `kind`: `start` takes the turn's decision and has no `text`; `typed` is the owner's words and alone refuses a turn; `answer` is Claude's final answer; `report` is the mod's own line |
+| `POST /v1/sync` | `sessionId`, `turn`, `kind` and `text`: a line of a main-loop turn. A voice turn posts its `start`, what is typed into it and the mod's lines; its answer goes by `/v1/answer`. `kind`: `start` takes the turn's decision and has no `text`; `typed` is the owner's words and alone refuses a turn; `answer` is Claude's final answer, which the app says as a result (tagged `[RESULT]`, which the voice says, and not `[CLAUDE]`, which it keeps as context) when the turn has the owner's prompt, the session is the target and the call is on; `report` is the mod's own line. `prompt: true` marks the `typed` line a turn opens with when it is the owner's prompt: their words, or an attachment alone, whose line the app keeps as a sentence saying so; text typed into a running turn and an answer at the keyboard have none |
 | `POST /v1/limits` | `sessionId`, `windows`: Claude's usage windows as one joined session read them, each `kind`, `percentUsed` and `resetsAt?`; from a session the app does not know it is ignored |
-| `POST /v1/context` | the session's summary; the app redacts it and cuts the whole `[CONTEXT] label: …` line to 1,500 characters. One the app asked for before the latest gap or forget is ignored; one nobody asked for cannot be dated and is taken, so it can clear a *paused* mark across a refused turn. That is an older mod's `/live context`, and from the mod since 0.4.2, which sends a summary only when asked, the reply to a second ask (a press or a line opening) that came after a poll took the first and before that summary landed, as that summary closed the ask |
+| `POST /v1/context` | the session's summary, which the app redacts and cuts ([the summary](#what-the-model-reads)). A post that echoes an ask's number (a current app with a current mod) is taken only by the open ask with that number; one that finds no ask open is ignored. Without a number, from an older mod, one the app asked for before the latest gap or forget is ignored, also after a second ask, which joins the stale one; one nobody asked for cannot be dated and is taken, so it can clear a *paused* mark across a refused turn. That is an older mod's `/live context`, and from an older mod since 0.4.2, which sends a summary only when asked, the reply to a second ask (a press or a line opening) that came after a poll took the first and before that summary landed, as that summary closed the ask. A mod of this release that noted a gap the app has not heard of joins again with `missed` before it posts, and posts nothing while it cannot, so the app ignores a summary written across that gap as stale |
+| `POST /v1/model-check` | `sessionId`, `id`, `ok`, `reason?`, `error?`: the result of Settings' check of a custom summary model, which goes to the target if its mod writes summaries, else to the latest joined session whose mod does. Only a result under that session's id and the check's `id` is taken; the first poll with that session's id is handed the check, whether or not it is that session's mod ([SECURITY.md](../../SECURITY.md)). None within 20 s, or that session's drop, is no answer. The app writes its own sentence from `reason`, an `api-error` kind being shown only if the engine documents it |
 | `POST /v1/target`, `POST /v1/call` | make this session the target; Start, Stop, Mute or Unmute (`mute` and `unmute` are idempotent) |
 
 Every reply carries the status: the phase, `isMuted`, the sessions with their labels (`Title · ab12` when
@@ -205,6 +234,135 @@ its own automatic joins included, answers `410` with `"code": "removed"`. The mo
 for that session and logs "Removed from LiveBridge. /live joins again." instead of joining
 again, as it does after a `404` (the app restarted).
 
+## The summary
+
+The voice's context for a session is a summary of its transcript, which the app asks the
+session's mod for and the mod writes on the side. This is its contract; the README and
+SECURITY.md link here, and the [design](../specs/2026-11-09-summary-model-design.md) says why each
+choice was made.
+
+### Who writes it
+
+- **The model:** Settings' **Summary model** (`Settings.summaryModel`), Haiku 5.5
+  (`claude-haiku-5-5`, `SummaryModel.default`) unless the owner picks Sonnet 5.5, Opus 5.5 or a
+  custom id that passed its check. The app names it on each ask (`Work.context.model`), so the
+  default lives in the app alone.
+- **The fallback:** when the model asked is not the default, the ask also names the default
+  (`fallbackModel`, `Bridge.askForContext`). The mod (`summarize` in `plugin/hooks/context.ts`)
+  tries the model once, then the fallback once with the same transcript, unless the first ran out
+  of time or the send went stale meanwhile. When every model tried fails (the default, whether it
+  was asked or was the fallback), no model writes the summary, and the mod answers with an empty one that names each failure
+  (`ContextBody.failures`).
+- **Always low effort:** `effort: 'low'` is a constant in the mod, not on the wire. The model gets
+  no tools and at most 4,096 output tokens.
+- **An older side:** a mod that did not join with `writesSummaries`, or an ask from an app that
+  names no model, forks the session's own model over its last request (`$.model.fork`) instead, at
+  the session's own effort.
+
+### What the model reads
+
+`transcriptText` (`plugin/hooks/transcript.ts`) builds the text from `$.session.messages({ as:
+'api' })`, which puts the last compaction's summary in place of what it replaced:
+
+- each message's role and text blocks, with `<system-reminder>` text removed, and an assistant's
+  tool uses as their names alone: no tool results, thinking or images. Text that quotes them stays,
+  as does anything pasted, so this is a reduction, not a property
+  ([SECURITY.md](../../SECURITY.md#residual-risk-by-design));
+- a message longer than 6,000 characters (`MESSAGE_CAP`) keeps its start and end around a marker;
+- at most 120,000 characters in all (`transcriptText`'s budget): the first user message, at most
+  4,000 characters (`FIRST_CAP`), for the goal, then the newest messages backwards until the
+  budget is spent, with a marker saying how many were left out.
+
+The mod sends the reply whole; the app redacts it and then cuts the whole `[CONTEXT] label: …` line
+to 1,500 characters (`Bridge.maxContext`), so no cut shortens a secret past what the redaction
+matches. A transcript that cannot be read fails as `transcript-unreadable` before any model is
+asked; a session with no prompt yet, or with no text, gets an empty summary that names no failure.
+
+### Its time
+
+- **60 s for the mod** (`CONTEXT_TIMEOUT_MS` in `plugin/hooks/wire.ts` and
+  `SummaryAsks.Policy.modBudget` in the app, both tested against `wire/summary-budget.json`),
+  counted from when the mod takes the ask. The model and the fallback share it: each request's
+  `timeoutMs` is what is left. The menu shows **Loading context…** for a numbered ask until it is
+  answered or 60 s from the ask pass (`SummaryAsks.display`). The app keeps an ask answerable for
+  twice that (`Policy.answerable`), as an older mod may never answer.
+- **10 s for a line,** from the ask (`SummaryAsks.Policy.waitLimit`): a line that
+  [waits](#the-wait) for the summary opens without it then.
+
+### When the app asks
+
+The app asks a session for its summary when the voice would lack part of the session
+(`Bridge.needsContext`: it has none, a turn did not arrive, the lines since the summary no longer
+all fit the seed, the session is *paused*, or the mod does not sync), unless the pause holds it back
+(`Bridge.pauseHoldsBackSummary`: the pause setting is on or the session is *paused*, and the
+session has a summary or **Load a session's context on its first call** is off) or the session is
+held off after a failure (below). It asks:
+
+- **at Start and at a target change during the call** (from the menu, the band or the registry
+  after a drop), at once, if the target's mod joined with `writesSummaries` (`Bridge.askAhead`); an
+  older mod is not asked then, so Start spends no fork on the session's own model before anyone
+  speaks;
+- **when a line opens**, a reopened one included, for the target, whatever its mod
+  (`Bridge.openLine`);
+- **on Load context**, a press, which asks even a session held off.
+
+An ask already open is joined and handed to the mod again, with its number if it has one: the mod
+joins it to its send on its way, and one with none (it restarted, or the app lost its post) writes
+it again. The answer that closes the ask takes it back from a mod that has not polled it yet.
+
+**The hold-off after a failure.** A session whose last numbered ask was answered with no summary
+and a failure is not asked by itself (`SummaryAsks.asksByItself`): each ask may send the transcript
+to the model again, so until a turn of it arrives (a sync line the app records, the answer to a
+voice request, or a join that says a turn was missed), the call starts or stops, or a summary with
+text lands, only Load context asks it. An empty answer that names no failure had nothing to
+summarise and holds nothing off. `/clear`, which gives the session a new id, keeps the hold-off
+(`SummaryAsks.rename`).
+
+### A numbered ask
+
+An ask that names a model, which goes only to a mod that joined with `writesSummaries`, carries a
+number (`Work.context.ask`), and the mod echoes it on its answer (`ContextBody.ask`). Numbers only
+grow (`Continuity.asksMade`) and outlive a restart: a new ask, or one that replaces a stale or
+unnumbered ask, takes the next; a second ask that joins the open, current one keeps its number. The
+app takes a post only for the open ask with that number ([the wire](#the-wire)). Only a numbered
+ask makes a line wait, shows **Loading context…**, or starts the hold-off. An ask to an older mod
+has no number, and its answer is matched by its time ([BR-002](../bugs/BR-002.md)).
+
+The mod's side is `SummarySends` (`plugin/hooks/summaries.ts`). It keeps the last summary a model
+wrote and gives it again, with no model call, to an ask naming the same model, until a main-loop
+turn completes, a gap (a turn did not reach the app) or `/clear`. An ask with the number of the send
+on its way joins it and gets what that send writes. A gap or `/clear` crosses the send on its way:
+it tries no fallback. After a gap its post is one the app ignores as stale, since the join that
+says the gap marks the ask stale; after `/clear` the app takes it, as `/clear` carries the open
+ask and the voice's conversation to the new id.
+
+### The wait
+
+A line, whether speech or a result opened it, waits for its session's summary
+(`SummaryAsks.wait`, called from `Bridge.waitForSummary`) while that session has an open, current,
+[numbered](#a-numbered-ask) ask, whatever [asked](#when-the-app-asks) it, and the session's wait is
+not spent this call. The wait sits
+after `makeOffer` and before the seed is built and `voice.open` is called: the phase stays
+`connecting`, which arms no silence timer, the voice line sends OpenAI nothing (the summary request
+is the one in flight), and the page queues what is said
+and plays it once the line connects. It ends at the post that answers the open ask, whatever it
+carries (a post for an older ask, which `Bridge.context` ignores, does not end it), at the limit
+([its time](#its-time)), when the session drops or a gap makes the
+ask stale, or when the line is
+cancelled: Stop opens nothing, a target change closes the waiting line as it closes a connecting
+one, and a reconnect waits again for the same ask. An answer to the open, current ask with no
+summary, whether or not a line was waiting for it, or a line that waits until the limit, spends
+that session's wait for the rest of the call, so a summary that keeps failing holds at most one
+line; the next Start waits again. `/clear`, which gives the session a new id, is no change of
+target, and the new id keeps the spent wait, the hold-off after a summary that failed and what
+was loaded. A line that comes after the limit, the ask still in flight,
+opens without waiting and spends nothing, so the next ask can still be waited for. That is no
+bound per call: a mod that answers each ask with text, however late, or whose gap makes each ask
+stale, is asked again by the next line, so every line of the call can wait, each up to the limit
+from its own ask. A summary that comes after the
+wait, or while a line that does not wait connects, is added once the line is connected, unless
+the line was seeded with the same one; with no line open, it is in the next seed.
+
 ## Flows
 
 ### Handoff
@@ -214,13 +372,16 @@ request is queued for a session, in any phase of the line, the app plays a short
 ([BR-001](../bugs/BR-001.md); [render-sound.mjs](../../scripts/render-sound.mjs) says what each part
 of the app's two sounds means). The line stays open for its result up to
 `CallMachine.resultWindowSeconds` (120 s) after the latest handoff, however silent it is (sound
-without words still closes it after 90 s). A result from a session handed a request in that window
+without words still closes it after the noise timeout). A result from a session handed a request in that window
 is given to the voice to say now (`thread/realtime/appendSpeech`, speakable text) once neither the
-owner (local voice detection) nor the voice is speaking; when either was, the bridge waits until
-both are silent and then a grace of 0.8 s. The window then ends and the 20 s silence rule closes the
+owner (local voice detection) nor the voice is speaking (its transcript, or the sound of its track,
+which the page reads from the peer's inbound audio stats every 100 ms: the text comes seconds after the
+sound, [ADR 0001 (s)](../adr/0001-platform-findings.md)); when either was, the bridge waits until
+both are silent and then a grace of 0.8 s. The window then ends and the silence rule closes the
 line. A window that passes with no result closes the line once it is silent; when the result comes,
 it opens the line again, as below. A question or an approval notice of the session the open line is
-about goes the same way, whoever started the turn, and ends no wait for a result; another session's
+about goes the same way, whoever started the turn, and so does Claude's answer to a prompt the owner
+sent in it when it is the target; none of them ends a wait for a result; another session's
 is added as context unless that session was handed a request. A line with no handoff waiting keeps
 the plain silence rule, so an exchange that sends nothing to Claude costs no more than before. codex
 has no request that makes the v3 voice respond, so whether it says the speakable text at once is the
@@ -243,7 +404,8 @@ sequenceDiagram
   Codex-->>Bridge: SDP answer
   Bridge->>Page: applyAnswer, then flushPreroll (connecting → live)
   Page->>Codex: the queued speech, then live audio
-  Codex-->>Bridge: handoff_request (brief + transcript)
+  Codex-->>Bridge: handoff_request (brief)
+  Bridge->>Bridge: add the speech heard since the last request
   Bridge->>Bridge: enqueue for the target, arm the 120 s result window
   Bridge->>Owner: a short sound (queued)
   Codex-->>Owner: "On it."
@@ -254,18 +416,20 @@ sequenceDiagram
   Mod->>Bridge: POST /v1/answer ok
   Bridge->>Codex: appendSpeech "[RESULT] label: …" (once nobody is speaking)
   Codex-->>Owner: the result
-  Bridge->>Bridge: 20 s of silence (live → listening)
+  Bridge->>Bridge: silence (live → listening)
 ```
 
 ### Silent hang-up
 
-The realtime session is billed while open, so silence closes it. Voice detection keeps running
+The realtime session is billed while open, so silence closes it. How long each quiet lasts is the
+owner's: `CallMachine.Timeouts`, from Settings ([the guide](../guide.md#settings) has the
+defaults), read before each event. A timeout of 0 cancels the armed timer and arms none, except a
+first-word wait of 0, which waits the silence. A change in Settings arms a timer turned on at once
+when the line is quiet and none counts (`timeoutsChanged`); one already counting is not moved. Voice detection keeps running
 on the Mac, and the next speech opens a new session seeded with the target's conversation so
 far. A new target closes an open line the same way, so the next speech opens it with the new
-target's conversation. Every line the app opens, a reopened one included, also asks the target for
-its context when the voice would lack part of the session (see the mod's Start above) and neither the pause setting is on nor the session *paused*; the line does not wait for
-it, and a summary that comes while the line connects is added once it is connected, unless the
-line was seeded with the same one.
+target's conversation. Every line the app opens, a reopened one included, may also ask the target
+for its summary and wait for it before it connects ([the summary](#the-summary)).
 
 ```mermaid
 sequenceDiagram
@@ -275,8 +439,8 @@ sequenceDiagram
   participant Codex as codex + OpenAI
   Owner->>Page: stops talking
   Page->>Bridge: speechEnded
-  Bridge->>Bridge: arm the 20 s silence timer
-  Note over Bridge: speech, recognised words and the voice's own speech re-arm it (90 s while sound goes on)
+  Bridge->>Bridge: arm the silence timer
+  Note over Bridge: speech, recognised words and the voice's own speech re-arm it (the noise timeout while sound goes on)
   Bridge->>Bridge: silence elapsed (live → listening)
   Bridge->>Page: closePeer
   Bridge->>Codex: thread/realtime/stop
@@ -285,15 +449,16 @@ sequenceDiagram
 
 ### A result while the line is closed
 
-An answer, a question or an approval notice from the target (its result, failure or question, or a
-question Claude asks or a permission prompt it waits on while it works) opens the closed line when
+An answer, a question or an approval notice from the target (its result, failure or question,
+Claude's answer to a prompt the owner sent, or a question Claude asks or a permission prompt it
+waits on while it works) opens the closed line when
 the target's conversation holds a turn of the owner's; a line seeded without one stays silent ([ADR
 0001](../adr/0001-platform-findings.md) (b)). The bridge decides this from the registry's target and
 the conversation, and passes it with the delivery. The new realtime session is seeded with the
 target's conversation, starts without the pre-roll, as nobody spoke, and gets the line as context;
 the voice often says it unprompted, and sometimes says nothing ([ADR
 0001](../adr/0001-platform-findings.md) (n)). Until the owner or the voice speaks on such a line,
-its silence is `CallMachine.firstWordSeconds` (5 s) instead of 20 s, also after another line
+its silence is the first-word timeout instead of the silence, also after another line
 arrives; then the line closes, and the line chimes and waits as below. A voice that starts later is
 cut off. The mod's request that brought the line does not wait for the connect, and a question or
 approval the owner settles at the keyboard while its line still connects closes that line.
@@ -395,7 +560,7 @@ sequenceDiagram
 ### Approval notice
 
 This notice is not sent where Claude Code's built-in guard loads and the mod is not the
-organization's own ([known limitations](../../README.md#known-limitations), [ADR 0001](../adr/0001-platform-findings.md)).
+organization's own ([known limitations](../known-limitations.md), [ADR 0001](../adr/0001-platform-findings.md)).
 
 The bridge never answers a permission prompt. When a main-loop turn hits one, the voice is given
 that Claude is waiting and what Claude wrote before it, such as "I'm going to delete build/ and

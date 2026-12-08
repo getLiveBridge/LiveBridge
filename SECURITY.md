@@ -49,17 +49,39 @@ voices.
 
 - **Anything audible to the microphone can become a request**: a TV, a call on speaker,
   another person in the room. Speech-recognition errors pass through as heard.
+- **Claude receives your own words as the request, not the voice's.** On a handoff the app looks
+  for the voice's brief, case and punctuation aside, in the words the microphone heard you say on
+  the current line, and the match must reach into what you said since the last request: a handoff
+  with nothing new from you is refused. Claude then gets your recognised lines whole, from the one
+  the voice's words start in through what you are still saying, parts an earlier request already
+  carried included, in place of the brief; never while muted (`HandoffSpeech.ownersWords`). Any
+  other handoff is refused, and the voice is told nothing was handed off. So the voice cannot
+  answer for you with a line the bridge gave it, add symbols, or send part of what you had said by
+  then without the rest of it. When it hands off while you are still speaking, Claude gets your
+  line as said so far; words you add after that, such as a trailing qualifier or "not", reach
+  Claude only in the next request, if one follows. A sentence you said on its own before that
+  line, such as "Don't." before "Delete the database.", reaches Claude only in the quoted
+  transcript, not in the request. The voice's
+  own lines reach Claude only as quoted context, labelled as the voice's (below). The
+  anchor is OpenAI's transcription of the microphone audio, relayed by codex as your speech; that
+  text given to the voice never comes back as your speech is observed, not verified in codex's
+  source. Whatever the microphone hears counts, the voice's own speech included if echo
+  cancellation lets it through. The voice can still say things aloud as if you had said them; no
+  code stops it.
 - **The voice's confirmation is UX, not a control.** Before it hands off anything destructive
   or outward (delete, push, publish, send, deploy, pay), the voice is told to repeat the request
   and wait for a spoken "yes". The prompt Claude receives asks it to confirm such an action in
   text first, unless the request says the owner already confirmed by voice. Both are
-  instructions to language models. The voice writes the "confirmed by voice" sentence itself, so
-  anything that can steer the voice can write it too.
+  instructions to language models. In the request, the "confirmed by voice" sentence can only be
+  words the microphone heard, so anything audible to it can say it; the voice's own lines can
+  carry it in the quoted transcript, which Claude is only told to read as data.
 - **The transcript quoting is a convenience.** The prompt quotes the recognised speech as data
   and tells Claude to use it only to resolve names and ambiguity. That keeps side talk from being
-  taken as a request. It does not stop an adversary: the instruction Claude acts on is the
-  voice's brief, which is the voice model's rewrite of that same speech. The request id on the
-  prompt's last line ties each answer to its request; it is there for correctness, not security.
+  taken as a request. It does not stop an adversary: the request Claude acts on is that same
+  speech, which an adversary audible to the microphone can say. The quote also holds the voice's
+  own lines, labelled `Voice:`; that Claude takes them as data rests on the prompt alone. The
+  request id on the prompt's last line ties each answer to its request; it is there for
+  correctness, not security.
 
 ### Who can drive the bridge
 
@@ -86,9 +108,33 @@ voices.
   - post sync lines for any joined session, labelled as typed by you (`[TYPED]`) or as Claude's
     (`[CLAUDE]`). They are saved and seed later calls the same way, and go to the open line when
     that session is the target. The app takes the label on the process's word;
-  - join a session as one that missed a turn, or that does not sync, which makes the next line
-    that session opens ask it for a fresh summary (never while the pause setting is on or the
-    session is marked paused, below), and so makes it write one;
+  - join a session as one that missed a turn, or that does not sync, which makes the app ask that
+    session for a fresh summary by itself, at the times
+    [the architecture overview](docs/architecture/overview.md#when-the-app-asks) lists and under
+    the pause as below (a join as missed also ends the hold-off after a summary that failed), and
+    so makes it write one;
+  - join with `writesSummaries`, make itself the target and never answer the summary ask, which
+    holds what you say on the Mac, unsent, for up to 10 seconds from the ask while the line waits
+    for that summary ([the wait](docs/architecture/overview.md#the-wait)). The line then opens without it, and no later line of that call waits for
+    that session id; joining again under a new id that does not replace it (as `/clear`'s does)
+    and making itself the target holds the next line the same way. That bound is for a process
+    that never answers, not one per call: one that answers each ask, with any text, just before
+    the limit, or that ends each wait by joining again as one that missed a turn, is asked again
+    by the next line, so it can hold every line of the call, each up to that limit from that
+    line's ask;
+  - take Settings' check of a custom **Summary model**, with the check's id, and post its
+    result. The check goes to the target if its mod writes summaries, else to the latest joined
+    session whose mod does, and the app takes a result only under that session's id and the
+    check's id. A process can be that session, by joining with `writesSummaries` and making
+    itself the target, or it can poll `GET /v1/next` with that session's id, which the status
+    names, without joining: a poll that comes before the mod's takes the check, and the mod never
+    sees it. Either way it can answer that any model works, and Settings saves that model. It
+    cannot change the id saved, which is the one you typed, and it must win that poll to answer a
+    check that went to a session it is not. Haiku 5.5 then writes a summary that model fails to
+    write, except when its request runs out of the time the mod allows a summary, as one to a
+    model whose requests hang does: then no model writes it, and the line opens without that
+    summary. No permission or data is reached. The check carries only the model's id, and the mod
+    asks that model only "Reply with OK.";
   - join with `replaces` set to a joined session's id, as the mod does after `/clear`, and so
     take over that session's place, its requests and its saved conversation;
   - post false usage limits for a joined session. The menu then shows them, with a `resetsAt` as
@@ -166,11 +212,11 @@ What the app does enforce is smaller. A line is cut to one line of at most 2,000
 you typed that was only code or a table becomes a sentence saying so (`AnswerShaper.synced`); and
 the redactor runs on it. The label `[TYPED]` is put on by the app when a mod says the line is
 yours. The mod says so for a prompt whose origin is `composer`, text typed into a running turn
-included, and for an answer to Claude's question that did not come by voice. That a prompt typed
-in the Claude desktop app arrives as `composer` is inferred from its transcripts and was not
-observed: if it arrives as `sdk`, nothing typed there is recorded, no gap is marked, and the pause
-reaches less ([known limitations](README.md#known-limitations),
-[ADR 0001 (m)](docs/adr/0001-platform-findings.md)). A prompt of another origin, from another
+included, and for an answer to Claude's question that did not come by voice; a prompt typed in the
+Claude desktop app arrives as `composer` too ([ADR 0001 (m)](docs/adr/0001-platform-findings.md)).
+Whole `<system-reminder>` blocks a client appends to a prompt, in the form the desktop app writes
+them, are left out of the line; a block in another form, nested in another or left open, stays in,
+in part or whole, and is redacted like the rest. A prompt of another origin, from another
 agent, a plugin, a schedule or a host, is not recorded as yours, though Claude's answer to it is.
 That `bridge` is Remote Control is the type's wording and was not observed; if it arrives as
 `composer` it is recorded as yours. "At the keyboard" in these lines is the mod's wording, not
@@ -193,11 +239,17 @@ those shapes goes to OpenAI as typed, personal text included.
 
 ### Residual risk, by design
 
-- **Anything that steers the voice can start work.** Text a joined session read (a README, an
-  issue, a web page, a tool's output) can reach the voice in a result, a question, an update, an
-  approval notice, a summary, a synced line or Claude's answer to a turn you typed, and talk it into a
-  handoff, including the "confirmed by voice" sentence above. A page Claude reads while you type
-  to it can steer the voice through Claude's answer, as it could in a voice turn.
+- **Anything that steers the voice can start work with your words.** Text a joined session read
+  (a README, an issue, a web page, a tool's output) can reach the voice in a result, a question, an
+  update, an approval notice, a summary, a synced line or Claude's answer to a turn you typed, and
+  steer it. It cannot write a request: Claude receives as the request only your recognised words
+  ([above](#what-the-microphone-can-do)), and the voice's own lines only as quoted context. The
+  voice decides when to hand off, so it can still hand off words you said since the last request
+  that you did not mean as one: a "yes" you said to the voice becomes your reply to a question
+  Claude waits on. It can also talk you into saying one.
+  Words you said just before a reconnect or a change of target are not yours to hand off on the
+  new line; say them again. A page Claude reads while you type to it can steer the voice through
+  Claude's answer, as it could in a voice turn.
 - **A handoff can hop between sessions.** The voice hands work to the target session, or to the
   session that asked the last question. So text that session A read can become a prompt in
   session B, which may run in a more permissive mode.
@@ -209,7 +261,7 @@ those shapes goes to OpenAI as typed, personal text included.
   `[CONTEXT]` line with the summaries loaded before it. It holds at most 64 lines for each of the 20 sessions used last
   (`Conversation.keptLines`, `Continuity.keptConversations`), longer for none of them. A session
   that has left keeps its lines until 20 others have been used since; to erase them sooner, [join it
-  again and press **New conversation**](README.md#privacy). The folder is `0700`; whether Time
+  again and press **New conversation**](docs/privacy.md). The folder is `0700`; whether Time
   Machine or another backup copies it has not been tested. The sync fills it **with no call
   running**: while a session is joined, what you type in it and Claude's answers are recorded, and
   the next line opened with that session gives them to OpenAI. Claude already repeats much of the
@@ -222,15 +274,26 @@ those shapes goes to OpenAI as typed, personal text included.
   (`TurnTracker.snapshot`, `register.tsx`). `/live off`, the session's end, `/clear` and removing the
   session in the app delete its key. Whether `claude plugin uninstall` removes the file was not run:
   Claude Code's documentation of what it deletes does not name it
-  ([Uninstall](README.md#uninstall)).
+  ([Uninstall](docs/guide.md#uninstall)).
 - **The pause keeps new text out and removes nothing.** With **Pause sync while the call is
   stopped** on and the call stopped, what you type is not recorded, a prompt typed into a running
   turn included, and the session is marked *paused* (`Continuity.admits`, `Bridge.sync`). Typing
   also refuses the rest of a turn that began synced: Claude's later lines of it stay out too.
   While
-  the setting is on, no line loads a summary by itself (`Bridge.openLine`), and none does for a
-  session marked paused after the setting is off again: only **Load context**
-  does, because a summary is written from the whole transcript and carries the paused text. An
+  the setting is on, no line loads a summary by itself (`Bridge.pauseHoldsBackSummary`), and none
+  does for a session marked paused after the setting is off again, with one exception. With **Load
+  a session's context on its first call** on, which is the default unless the pause was on when you
+  updated to it, a line that opens for a session with no summary asks for one, under the pause or
+  the mark, and for a session whose mod writes summaries so do Start and a target change to it
+  during the call, before a line to it opens. The pause does not hold that summary back: it is
+  written from the session's transcript, paused text included, goes to OpenAI, and clears the
+  *paused* mark, so a Start and a Stop with nothing said can clear it. A current mod with a current
+  app leaves tool results, thinking and system reminders out of what the summary model reads, but
+  text that quotes them stays, as does anything pasted and every text block of a user message,
+  which holds the output of a `!` command typed in the session if Claude Code stores it as user
+  text, so this is a reduction, not a property; an
+  older app or mod sends the whole request. Otherwise only **Load
+  context** loads one, and it carries the same text. An
   older mod's `/live context` does too; the last point below says what that can do.
   What the pause does not do:
   - It removes nothing already recorded, in the data folder or in a line that is open.
@@ -252,13 +315,15 @@ those shapes goes to OpenAI as typed, personal text included.
   - A prompt typed while Claude streams its final text starts a turn of its own, which keeps the
     decision of the turn it was typed into; a slash command queued behind a turn takes a
     decision of its own, so the pause reaches less far there.
-  - Eviction past the 20 sessions loses the paused mark. With the setting still on, no summary
-    loads; with it off, you have ended the pause.
+  - Eviction past the 20 sessions loses the paused mark and the summary. With the pause setting
+    still on, no summary loads unless **Load a session's context on its first call** is on; with
+    the pause setting off, you have ended the pause.
   - It does not hold if the app was not running or the mod could not post: a turn the app did not
     receive marks the session *missed*, or *paused* while the setting is on
     (`Continuity.markMissed`), and so do a question or permission notice the app did not take and
-    turns that ran while the mod was off. A missed session, unlike a paused one, loads a summary by
-    itself once the setting is off. A turn whose `start` never arrived has no decision: while the
+    turns that ran while the mod was off. A missed session loads a summary by itself once the pause setting is
+    off; a paused one does not, unless it has no summary and **Load a session's context on its first
+    call** is on. A turn whose `start` never arrived has no decision: while the
     session is *paused*, a line of Claude's opening it stays out (`Continuity.admits`).
   - The session title is not touched by the pause. The poll follows it whatever the setting says,
     and `AnswerShaper.line` puts it in every line, unredacted, so paused text the title was written
@@ -268,14 +333,16 @@ those shapes goes to OpenAI as typed, personal text included.
     recorded. So may text typed as feedback at a permission dialog, which as far as the hooks show
     reaches none of them; that was not run.
   - A summary nobody asked for can reach past the pause and past a forget. From 0.4.2 the mod sends
-    a summary only when the app asks for one, but the app still takes one it did not ask for, as it
-    cannot date it (`Bridge.context`): mods update separately from the app, so a session on an older
+    a summary only when the app asks for one, but the app still takes one it did not ask for that
+    carries no ask's number, as it cannot date it (`Bridge.context`): mods update separately from the app, so a session on an older
     mod can send one with `/live context`. It takes no more than the pause on, the call off and
     typing during that command to clear the *paused* mark, and the paused text may be in that
     summary; one written across **New conversation** brings back what was forgotten
     ([BR-002](docs/bugs/BR-002.md)). This is accepted, as a 60 second window on an explicit command.
-    The current mod can land there too, for about a second: the reply to a second ask that came
-    after a poll took the first and before that summary landed finds no ask open.
+    An older mod since 0.4.2 can land there too, for about a second: the reply to a second ask that
+    came after a poll took the first and before that summary landed finds no ask open. A current
+    mod with a current app echoes the ask's number, and the app refuses a numbered summary that
+    finds no ask open, or another ask open.
 - **Ending what the voice carries.** The saved context and conversation go when you press **New
   conversation** with the session as the target, or remove it with ×, or when 20 sessions used since
   push them out (which also loses a paused mark); a load of a new summary replaces the old one for
@@ -287,9 +354,11 @@ those shapes goes to OpenAI as typed, personal text included.
   Those lines stay recorded. `/clear` gives the session a new id and carries its lines and context
   to it, so `/clear` ends nothing until **New conversation** follows. Removing a session holds until
   you join it again, since the mod's own joins are refused (`410`). **New conversation** and × keep
-  the *paused* mark, so the next line asks for no summary of that transcript. A session with no
-  summary and no pause mark does get one from the next line, written from the whole transcript, the
-  text the session read included.
+  the *paused* mark, so with **Load a session's context on its first call** off the next line asks
+  for no summary of that transcript. With it on, or with the pause setting off and no pause mark, a session with no summary
+  does get one from the next line, or, if its mod writes summaries, from the next Start or target
+  change to it during a call, written from the session's transcript (the reduction above),
+  any paused text included.
 - **A result from another session** is still spoken in whatever line is open, and the voice's
   reply to it stays in that line's conversation, so one session's text can still reach the
   conversation about another.
@@ -297,7 +366,8 @@ those shapes goes to OpenAI as typed, personal text included.
 Join only sessions whose input you trust. After a session has read text you do not trust,
 `/clear` it, press **Stop**, then press **New conversation** with it as the target, and do not
 press **Load context** for it until you want the transcript's summary. To keep what you type out of the
-voice, press Stop first and turn on **Pause sync while the call is stopped**; what you typed
+voice, press Stop first and turn on **Pause sync while the call is stopped**, and turn off **Load a
+session's context on its first call** if the session may have no summary yet; what you typed
 before that stays recorded. Keep voice off for a session whose permission mode acts without
 asking.
 
@@ -338,8 +408,10 @@ installs unless each passes:
 - **The app inside.** The image is attached read-only and must hold `LiveBridge.app` with the
   bundle identifier `com.getlivebridge.livebridge`, the release's version, when it names one an
   `LSMinimumSystemVersion` this Mac meets, and a signature that passes
-  `codesign --verify --deep --strict`. The app is signed ad hoc, so `codesign` proves only that
-  the bundle is whole as signed, not who signed it: it is not an origin check. Its CDHash is
+  `codesign --verify --deep --strict`. Releases after 0.4.2 are signed with LiveBridge's
+  Developer ID, but this check names no signer and would pass an ad hoc signature as readily,
+  so it proves only that the bundle is whole as signed, not who signed it: it is not an origin
+  check. Its CDHash is
   recorded, and the copy staged in `/Applications` must still have it, be a directory and not a
   symlink, and pass `codesign` again at the moment of the swap.
 - **The swap.** The staged copy is exchanged with the installed app in one
@@ -350,9 +422,10 @@ installs unless each passes:
 
 **An updated app skips Gatekeeper's first-launch block.** The download sets no quarantine
 attribute (the app does not set `LSFileQuarantineEnabled`), and one found on the staged copy is
-removed from that copy alone, after its CDHash matched. It follows that macOS does not block the
-new version's first launch, as it blocks a first install from the disk image until you allow it;
-this has not yet been observed on a real update. Either way, the checks above are the gate.
+removed from that copy alone, after its CDHash matched. It follows that macOS does not stop the
+new version's first launch to ask, as it does for a first install from the disk image; this has
+not yet been observed on a real update. Either way, the checks above are the gate, not
+Gatekeeper's notarization check.
 
 **The mod is fetched with git and is not attested.** `claude plugin marketplace update
 livebridge` and `claude plugin update livebridge@livebridge` fetch it over HTTPS from this
@@ -375,23 +448,34 @@ flags that replace the microphone with files, record a call, replace the voice's
 (`--voice-instructions`) and open the menu on a signal; `scripts/check.sh` fails if a release binary contains the types that
 hold them or a release bundle the audio page's debug scripts.
 
-**The microphone prompt after an update.** Each release is signed ad hoc, so macOS asks for the
-microphone again at the first **Start** after an update. Expect that prompt then, at the very
-first Start, and after an install by hand or a rebuild from source. LiveBridge does not
-otherwise reset the permission, so a prompt at another time is worth a second look.
+**The microphone prompt after an update.** Releases up to 0.4.2 were signed ad hoc, so macOS
+asks for the microphone again at the first **Start** after an update from one of them, or after
+an update that replaces a build from source. Later releases are signed with LiveBridge's
+Developer ID, whose designated requirement names the team rather than one build, so the
+permission should follow from one release to the next; that has not yet been observed. Expect the prompt
+then, at the very first Start, and after a rebuild from source signed ad hoc. LiveBridge does
+not otherwise reset the permission, so a prompt at another time is worth a second look.
 
 ### What leaves the Mac
 
-The list of what goes to OpenAI, and when, is in the README's
-[Privacy](README.md#privacy) section. LiveBridge sends no audio or text while the line is
-closed: voice detection runs on the Mac. Codex itself keeps running between lines, and opening
+The list of what goes to OpenAI, and when, is in
+[docs/privacy.md](docs/privacy.md). LiveBridge sends OpenAI no audio or text while the line
+is closed: voice detection runs on the Mac. Codex itself keeps running between lines, and opening
 Settings starts another codex to list the voices, and opening the menu starts a short-lived one
 that reads your Codex usage from OpenAI, also while the call is off; what codex sends on its own
 is codex's. Codex
 talks to OpenAI with your ChatGPT login; LiveBridge never reads codex's credentials. The Claude
-session sends its work to Anthropic as it always does. LiveBridge has no telemetry. The menu's
-**Star LiveBridge on GitHub** only opens the repository's page in your browser; the app sends
-nothing.
+session sends its work to Anthropic as it always does, and so does the summary the voice gets as
+context, also while the line is closed: whenever the app asks for a summary, a mod of this
+release sends the session's transcript, trimmed, to the summary model through Claude Code, on your
+Claude usage, and an older mod forks the session's own model over the whole request
+([when it asks, and what is trimmed](docs/architecture/overview.md#the-summary)).
+Settings' check of a custom **Summary model** sends one short request the same way. LiveBridge has no telemetry. The menu's
+**Feedback & Support** links, **Report a Bug…**, **LiveBridge Website** and **Star LiveBridge on
+GitHub**, only open the repository's bug form, getlivebridge.com and the repository's page in your
+browser; the app sends nothing. Its other items stay on the Mac: **Debug Mode** writes the voice's
+network numbers to a local file ([Settings](docs/guide.md#settings)), and **Uninstall LiveBridge…**
+moves the app and its files to the Trash ([Uninstall](docs/guide.md#uninstall)).
 
 For updates, the app itself makes two kinds of request, and no others: the release check and the
 image download below. It also runs `gh` and `claude` for the requests listed below; what `gh`

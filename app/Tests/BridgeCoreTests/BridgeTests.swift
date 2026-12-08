@@ -10,10 +10,12 @@ actor FakeVoice: RealtimeControlling {
   var failure: CodexProblem?
   var closes = 0
   var shutdowns = 0
-  nonisolated let events: AsyncStream<RealtimeEvent>
-  private let emitter: AsyncStream<RealtimeEvent>.Continuation
-
-  init() { (events, emitter) = AsyncStream.makeStream() }
+  /// Each controller the bridge runs on this voice reads its own events, as each real one has
+  /// its own codex: a shutdown starts new ones, and the retired reader hears nothing more. Its
+  /// events are not ended, as their end would retire this same voice, running again.
+  private let streams = OSAllocatedUnfairLock(
+    initialState: [AsyncStream<RealtimeEvent>.makeStream()])
+  nonisolated var events: AsyncStream<RealtimeEvent> { streams.withLock { $0.last!.stream } }
 
   /// While set, the next open waits for `releaseOpen()`, as codex takes seconds to answer.
   var holdsOpen = false
@@ -25,6 +27,10 @@ actor FakeVoice: RealtimeControlling {
     heldOpens = []
   }
 
+  /// The SDP answer each open gives.
+  var answer = "answer"
+  func setAnswer(_ sdp: String) { answer = sdp }
+
   func open(offerSDP: String, items: [InitialItem]) async throws -> String {
     if holdsOpen {
       holdsOpen = false
@@ -32,17 +38,29 @@ actor FakeVoice: RealtimeControlling {
     }
     if let failure { throw failure }
     opens.append(items)
-    return "answer"
+    return answer
   }
   func close() { closes += 1 }
   func addContext(_ text: String) { added.append(text) }
   var spoken: [String] = []
   func speak(_ text: String) { spoken.append(text) }
-  func shutdown() { shutdowns += 1 }
+  func shutdown() {
+    shutdowns += 1
+    streams.withLock { $0.append(AsyncStream.makeStream()) }
+  }
   func fail(with problem: CodexProblem?) { failure = problem }
-  nonisolated func emit(_ event: RealtimeEvent) { emitter.yield(event) }
+  nonisolated func emit(_ event: RealtimeEvent) {
+    streams.withLock { $0.last! }.continuation.yield(event)
+  }
+  /// The owner says `request`'s brief and the voice hands it off, as codex reports a request:
+  /// its brief is the owner's own words.
+  nonisolated func ask(_ request: VoiceRequest) {
+    emit(.userSpeaking(" \(request.brief)"))
+    emit(.userUtterance(request.brief))
+    emit(.handoff(request))
+  }
   /// codex exited or stopped answering: the events end.
-  nonisolated func end() { emitter.finish() }
+  nonisolated func end() { streams.withLock { $0.last! }.continuation.finish() }
 }
 
 /// A fresh voice for each controller, as the app makes after Stop. While `slow`, each launch
@@ -114,13 +132,30 @@ actor FakeAudio: AudioSide {
     offers.append(preroll)
     return "offer"
   }
+  /// The answers applied, in order.
+  var answers: [String] = []
   func applyAnswer(_ sdp: String) throws {
     if answerFails { throw CodexProblem.protocolMismatch("no session.started") }
     calls.append("applyAnswer")
+    answers.append(sdp)
     time.advance(by: .seconds(1))
   }
   func flushPreroll() { calls.append("flushPreroll") }
-  func closePeer() { calls.append("closePeer") }
+  /// While set, the next close waits for `releaseClose()`, as the page and codex take a moment.
+  var holdsClose = false
+  private var heldCloses: [CheckedContinuation<Void, Never>] = []
+  var closeWaiting: Int { heldCloses.count }
+  func holdClose() { holdsClose = true }
+  func releaseClose() {
+    for wait in heldCloses { wait.resume() }
+    heldCloses = []
+  }
+  func closePeer() async {
+    calls.append("closePeer")
+    guard holdsClose else { return }
+    holdsClose = false
+    await withCheckedContinuation { heldCloses.append($0) }
+  }
   func chime() { calls.append("chime") }
   /// While set, the next answer's sound waits for `releaseSound()`, as a hop to the main actor
   /// lets others in.
@@ -161,19 +196,29 @@ struct BridgeTests {
   let dir: URL
   /// Settings' pause, which a test may flip.
   let pause: OSAllocatedUnfairLock<Bool>
+  /// Settings' timers for the line, which a test may change.
+  let timeouts = OSAllocatedUnfairLock(initialState: CallMachine.Timeouts())
+  /// Settings' Connect over TCP, which a test may flip.
+  let tcp = OSAllocatedUnfairLock(initialState: false)
+  /// What the bridge reported about each summary ask it saw answered.
+  let timings = OSAllocatedUnfairLock(initialState: [SummaryTiming]())
+  /// Settings' summary model, which a test may change.
+  let summaryModel = OSAllocatedUnfairLock(initialState: SummaryModel.default)
   let a = SessionID(rawValue: "00000000-0000-0000-0000-000000000001")
   let b = SessionID(rawValue: "11111111-0000-0000-0000-000000000002")
 
-  /// `dir` and `time` are given to restart the app on another test's data.
+  /// `dir` and `time` are given to restart the app on another test's data. The first-call
+  /// setting defaults off here, unlike in the app, so the suite pins the pause as it was.
   init(
     realtime: (@Sendable () async throws -> any RealtimeControlling)? = nil, dir: URL? = nil,
     time: TestTime = TestTime(), notifies: @escaping @Sendable () -> Bool = { true },
     confirmsWithSound: @escaping @Sendable () -> Bool = { true }, pausesSync: Bool = false,
-    appVersion: AppVersion? = nil
+    loadsContextOnFirstCall: Bool = false, appVersion: AppVersion? = nil
   ) throws {
     self.time = time
     let pause = OSAllocatedUnfairLock(initialState: pausesSync)
     self.pause = pause
+    let timings = timings
     self.dir = try dir ?? temporaryDirectory()
     registry = SessionRegistry(time: time)
     audio = FakeAudio(time: time)
@@ -182,7 +227,11 @@ struct BridgeTests {
       meter: UsageMeterStore(file: self.dir.appending(path: "usage.json"), time: time),
       continuityFile: self.dir.appending(path: "continuity.json"), time: time,
       notifier: notifier, notifies: notifies, confirmsWithSound: confirmsWithSound,
-      pausesSync: { pause.withLock { $0 } }, appVersion: appVersion)
+      pausesSync: { pause.withLock { $0 } }, timeouts: { [timeouts] in timeouts.withLock { $0 } },
+      loadsContextOnFirstCall: { loadsContextOnFirstCall },
+      connectsOverTCP: { [tcp] in tcp.withLock { $0 } },
+      summaryModel: { [summaryModel] in summaryModel.withLock { $0 } },
+      reportsSummary: { timing in timings.withLock { $0.append(timing) } }, appVersion: appVersion)
   }
 
   @discardableResult
@@ -194,27 +243,28 @@ struct BridgeTests {
 
   func join(
     _ id: SessionID, _ title: String, modVersion: String? = nil, owner: Bool? = nil,
-    syncs: Bool? = true, missed: Bool? = nil
+    syncs: Bool? = true, missed: Bool? = nil, writesSummaries: Bool? = nil
   ) async throws {
     try await post(
       "/v1/join",
       JoinBody(
         sessionId: id, title: title, owner: owner, modVersion: modVersion, syncs: syncs,
-        missed: missed))
+        missed: missed, writesSummaries: writesSummaries))
   }
 
   func setPause(_ on: Bool) { pause.withLock { $0 = on } }
 
-  /// A line of a turn, as the mod posts it.
+  /// A line of a turn, as the mod posts it; a `typed` line is a prompt unless `prompt` says not.
   @discardableResult
   func sync(
     _ id: SessionID, turn: String = "turn-1", request: RequestID? = nil, kind: SyncKind = .typed,
-    _ text: String? = nil
+    prompt: Bool = true, _ text: String? = nil
   ) async throws -> HTTPResponse {
     try await post(
       "/v1/sync",
       SyncBody(
-        sessionId: id, turn: TurnRef(id: turn, request: request), kind: kind, text: text))
+        sessionId: id, turn: TurnRef(id: turn, request: request), kind: kind, text: text,
+        prompt: kind == .typed && prompt ? true : nil))
   }
 
   /// The conversations as saved, which a restarted app reads.
@@ -223,9 +273,12 @@ struct BridgeTests {
       Continuity.self, from: Data(contentsOf: dir.appending(path: "continuity.json")))
   }
 
+  /// Request `n`, carrying its brief as the owner said it (`FakeVoice.ask`).
   func request(_ n: Int) -> VoiceRequest {
-    VoiceRequest(
-      id: RequestID(rawValue: "request-\(n)"), brief: "Example request \(n)", transcript: [])
+    let brief = "Example request \(n)"
+    return VoiceRequest(
+      id: RequestID(rawValue: "request-\(n)"), brief: brief,
+      transcript: [Utterance(role: .user, text: brief)])
   }
 
   /// Hands `request` to `session` and posts its answer.
@@ -250,6 +303,117 @@ struct BridgeTests {
     if await registry.target == nil { try? await join(a, "Alpha") }
     await bridge.perform(.start)
     await bridge.audioEvent(.speechStarted)
+  }
+
+  /// An answer with UDP and TCP candidates, as the media server gives.
+  static let candidates = AnswerSDPTests.answer([AnswerSDPTests.udp, AnswerSDPTests.tcp])
+
+  /// The setting changed and the owner chose Reconnect: the open line closes and opens again at
+  /// once, over the new transport, without the pre-roll.
+  @Test func reconnectReopensTheOpenLineOverTheNewTransport() async throws {
+    let test = try BridgeTests()
+    await test.voice.setAnswer(Self.candidates)
+    await test.live()
+    await test.bridge.audioEvent(.speechEnded)
+    test.tcp.withLock { $0 = true }
+    await test.bridge.reconnect()
+    #expect(await eventually { await test.audio.answers.count == 2 })
+    #expect(
+      await test.audio.answers == [Self.candidates, AnswerSDP.preferringTCP(Self.candidates)])
+    #expect(await test.voice.closes == 1)
+    #expect(await test.audio.offers == [true, false])
+    #expect(await test.bridge.status.call == .live)
+  }
+
+  /// A Stop while the reconnect closes the old line: no new line opens, and codex is not
+  /// launched again for a call that is over.
+  @Test func aStopDuringTheReconnectOpensNoLine() async throws {
+    let test = try BridgeTests()
+    await test.live()
+    await test.audio.holdClose()
+    async let reconnect: Void = test.bridge.reconnect()
+    #expect(await eventually { await test.audio.closeWaiting == 1 })
+    await test.bridge.perform(.stop)
+    await test.audio.releaseClose()
+    _ = await reconnect
+    #expect(await test.bridge.status.call == .off)
+    #expect(await test.voice.opens.count == 1)
+  }
+
+  /// The same for a new target: its line opens when the owner speaks, not by itself.
+  @Test func aTargetChangeDuringTheReconnectOpensNoLine() async throws {
+    let test = try BridgeTests()
+    await test.live()
+    try await test.join(test.b, "Beta")
+    await test.audio.holdClose()
+    async let reconnect: Void = test.bridge.reconnect()
+    #expect(await eventually { await test.audio.closeWaiting == 1 })
+    await test.bridge.setTarget(test.b)
+    await test.audio.releaseClose()
+    _ = await reconnect
+    #expect(await test.bridge.status.call == .listening)
+    #expect(await test.voice.opens.count == 1)
+  }
+
+  /// A second reconnect while the first still closes the old line: the second one's line is the
+  /// only one, so the first, once its close ends with that line still opening, opens none beside
+  /// it.
+  @Test func aSecondReconnectDuringTheFirstOpensOneLine() async throws {
+    let test = try BridgeTests()
+    await test.live()
+    await test.audio.holdClose()
+    async let first: Void = test.bridge.reconnect()
+    #expect(await eventually { await test.audio.closeWaiting == 1 })
+    await test.voice.holdOpen()
+    await test.bridge.reconnect()
+    #expect(await eventually { await test.voice.openWaiting == 1 })
+    await test.audio.releaseClose()
+    _ = await first
+    await test.voice.releaseOpen()
+    #expect(await eventually { await test.audio.answers.count == 2 })
+    try await Task.sleep(for: .milliseconds(100))  // a line opened beside it would be there by now
+    #expect(await test.voice.opens.count == 2)
+    #expect(await test.bridge.status.call == .live)
+  }
+
+  /// A reconnect while the line is still opening replaces that attempt: one line, one answer.
+  @Test func aReconnectDuringAnOpenOpensOneLine() async throws {
+    let test = try BridgeTests()
+    try await test.join(test.a, "Alpha")
+    await test.bridge.perform(.start)
+    await test.voice.holdOpen()
+    async let speech: Void = test.bridge.audioEvent(.speechStarted)
+    #expect(await eventually { await test.voice.openWaiting == 1 })
+    await test.bridge.reconnect()
+    #expect(await eventually { await test.bridge.status.call == .live })
+    await test.voice.releaseOpen()
+    _ = await speech
+    #expect(await test.audio.answers.count == 1)
+    #expect(await test.bridge.status.call == .live)
+  }
+
+  /// What the cut-off line was saying gets no final text: it does not join the new line's words.
+  @Test func aReconnectDropsTheCutOffWords() async throws {
+    let test = try BridgeTests()
+    await test.live()
+    test.voice.emit(.assistantSpeaking(" The build is half"))
+    #expect(await eventually { await test.lines() == ["Voice: The build is half"] })
+    await test.bridge.reconnect()
+    #expect(await eventually { await test.audio.answers.count == 2 })
+    test.voice.emit(.assistantSpeaking(" Hello again"))
+    #expect(await eventually { await test.lines() == ["Voice: Hello again"] })
+  }
+
+  /// With no line open the next line takes the setting by itself: nothing opens.
+  @Test func reconnectWithNoLineOpensNone() async throws {
+    let test = try BridgeTests()
+    try await test.join(test.a, "Alpha")
+    await test.bridge.perform(.start)
+    await test.bridge.reconnect()
+    await test.bridge.perform(.stop)
+    await test.bridge.reconnect()
+    #expect(await test.voice.opens.isEmpty)
+    #expect(await test.audio.offers.isEmpty)
   }
 
   @Test func muteReachesTheAudioSide() async throws {
@@ -462,7 +626,7 @@ struct BridgeTests {
     #expect(await bridge.status.call == .live)
     let closes = await voice.closes
     await voice.releaseOpen()
-    await opening.value
+    try await settle(opening)
     #expect(await voice.closes == closes)
     #expect(await bridge.status.call == .live)
     #expect(await audio.calls.filter { $0 == "applyAnswer" }.count == 1)
@@ -503,15 +667,310 @@ struct BridgeTests {
     try await join(b, "Beta")
     try await post("/v1/target", TargetBody(sessionId: b))
     await live()
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await registry.poll(b) == .request(request(1)) })
     voice.emit(.closed(.other("The voice session closed (example).")))
     #expect(await eventually { await bridge.status.call == .listening })
     await bridge.audioEvent(.speechStarted)  // the next session knows the task is open
     #expect(
       await voice.opens.last == [
-        InitialItem(role: .user, text: "[TASK] Beta: Example request 1")
+        InitialItem(role: .user, text: "[TASK] Beta: Example request 1"),
+        InitialItem(role: .user, text: "Example request 1"),
       ])
+  }
+
+  /// Past 4 KiB codex moves finished lines out of its handoff transcript, so a long turn reached
+  /// the session as its tail. The request carries every line said since the last one, as the
+  /// app heard it, and the line still being said.
+  @Test func aHandoffCarriesEverythingSaidSinceTheLastOne() async throws {
+    await live()
+    try await handOff()
+    try await answerFirstRequest()
+    voice.emit(.userUtterance("A long question about the README files."))
+    voice.emit(.assistantUtterance("Mm-hm."))
+    voice.emit(.userSpeaking(" Only the obvious things"))
+    let cut = VoiceRequest(
+      id: RequestID(rawValue: "request-2"), brief: "Only the obvious things",
+      transcript: [Utterance(role: .assistant, text: "Mm-hm.")])
+    voice.emit(.handoff(cut))
+    var whole = cut
+    whole.transcript = [
+      Utterance(role: .user, text: "A long question about the README files."),
+      Utterance(role: .assistant, text: "Mm-hm."),
+      Utterance(role: .user, text: "Only the obvious things"),
+    ]
+    #expect(try await eventually { try await registry.poll(a) == .request(whole) })
+  }
+
+  /// A line handed off while it was being said ends after the handoff: the next request gets
+  /// only its words past what was handed off.
+  @Test func aLineHandedOffMidwayIsNotHandedOffAgain() async throws {
+    await live()
+    voice.emit(.userSpeaking(" Check the build"))
+    voice.emit(.handoff(handoff(1, "Check the build")))
+    var first = handoff(1, "Check the build")
+    first.transcript = [Utterance(role: .user, text: "Check the build")]
+    #expect(try await eventually { try await registry.poll(a) == .request(first) })
+    try await answerFirstRequest()
+    voice.emit(.userUtterance("Check the build, please."))
+    voice.emit(.handoff(handoff(2, "Check the build, please.")))
+    var expected = handoff(2, "Check the build, please.")
+    expected.transcript = [Utterance(role: .user, text: ", please.")]
+    #expect(try await eventually { try await registry.poll(a) == .request(expected) })
+  }
+
+  /// The conversation keeps the order things were said in: the words said before a handoff show
+  /// above its task, and the line's final text adds only the words said after it.
+  @Test func wordsSaidBeforeAHandoffShowAboveItsTask() async throws {
+    await live()
+    voice.emit(.userSpeaking(" Check the build."))
+    voice.emit(.handoff(handoff(1, "Check the build.")))
+    #expect(try await eventually { try await registry.poll(a) != nil })
+    voice.emit(.userSpeaking(" And the tests."))
+    voice.emit(.userUtterance("Check the build. And the tests."))
+    #expect(
+      await eventually {
+        await lines() == [
+          "You: Check the build.", "Task: Check the build.", "You: And the tests.",
+        ]
+      })
+  }
+
+  /// A line handed off twice adds, at each handoff and at its end, only the words since the last
+  /// to the transcript and the conversation; each request's brief is the whole line so far.
+  @Test func aLineHandedOffTwiceIsSaidOnce() async throws {
+    await live()
+    voice.emit(.userSpeaking(" Check the build."))
+    try await handOff(1, saying: ["Check the build."])
+    voice.emit(.userSpeaking(" And the tests."))
+    try await handOff(2, saying: ["And the tests."], whole: "Check the build. And the tests.")
+    voice.emit(.userSpeaking(" And lint."))
+    voice.emit(.userUtterance("Check the build. And the tests. And lint."))
+    try await handOff(3, saying: ["And lint."], whole: "Check the build. And the tests. And lint.")
+    #expect(
+      await spoken() == [
+        "You: Check the build.", "Task: Check the build.", "You: And the tests.",
+        "Task: Check the build. And the tests.", "You: And lint.",
+        "Task: Check the build. And the tests. And lint.",
+      ])
+  }
+
+  /// The next sentence can start before the last one's final text: after a handoff its words stay
+  /// in the menu and reach the next request.
+  @Test func aSentenceStartedAfterAHandoffIsKept() async throws {
+    await live()
+    voice.emit(.userSpeaking(" A one."))
+    try await handOff(1, saying: ["A one."])
+    voice.emit(.userSpeaking(" B two"))
+    voice.emit(.userUtterance("A one."))
+    #expect(
+      await eventually {
+        await spoken() == ["You: A one.", "Task: A one.", "You: B two"]
+      })
+    try await handOff(2, saying: ["B two"])
+  }
+
+  /// A handoff can take the start of the next sentence with the last one: that sentence's final
+  /// text then adds only its words past that start, and the next request's brief is it whole.
+  @Test func aSentenceStartedBeforeAHandoffIsNotSaidAgain() async throws {
+    await live()
+    voice.emit(.userSpeaking(" A one."))
+    voice.emit(.userSpeaking(" B two"))
+    try await handOff(1, saying: ["A one. B two"])
+    voice.emit(.userUtterance("A one."))
+    voice.emit(.userSpeaking(" three."))
+    voice.emit(.userUtterance("B two three."))
+    try await handOff(2, saying: ["three."], whole: "B two three.")
+    #expect(
+      await spoken() == [
+        "You: A one. B two", "Task: A one. B two", "You: three.", "Task: B two three.",
+      ])
+  }
+
+  /// Hands off request `n` of the owner's words `saying`, checks that it reaches Alpha carrying
+  /// them as the owner's, with the brief `whole` if their line holds more, and answers it.
+  func handOff(_ n: Int, saying: [String], whole: String? = nil) async throws {
+    let asked = handoff(n, saying.joined(separator: " "))
+    voice.emit(.handoff(asked))
+    var expected = handoff(n, whole ?? asked.brief)
+    expected.transcript = saying.map { Utterance(role: .user, text: $0) }
+    #expect(try await eventually { try await registry.poll(a) == .request(expected) })
+    try await post(
+      "/v1/answer",
+      AnswerBody(sessionId: a, id: request(n).id, status: .ok, text: "Done.", reason: nil))
+  }
+
+  /// The menu's conversation without Claude's answers.
+  func spoken() async -> [String] { await lines().filter { !$0.hasPrefix("Claude:") } }
+
+  /// While muted the owner cannot speak, so a handoff then is the voice's own, even of words the
+  /// owner said before muting: it reaches no session, and the voice is told it did not.
+  @Test func aHandoffWhileMutedReachesNoSession() async throws {
+    try await join(a, "Alpha")
+    _ = try await registry.poll(a)  // a fresh target may already owe a summary
+    await live()
+    #expect(await eventually { await bridge.status.call == .live })
+    voice.emit(.userUtterance("Push it."))
+    await bridge.perform(.mute)
+    voice.emit(.handoff(handoff(1, "Push it.")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(1, in: allWork()))
+    await bridge.perform(.unmute)
+    voice.ask(request(2))
+    #expect(try await eventually { try await polls(request(2), at: a) })
+  }
+
+  // MARK: Only the owner's words reach a session
+
+  /// A handoff whose brief is `brief`, as codex reports it.
+  func handoff(_ n: Int, _ brief: String) -> VoiceRequest {
+    VoiceRequest(id: RequestID(rawValue: "request-\(n)"), brief: brief, transcript: [])
+  }
+
+  /// Every piece of work Alpha has waiting.
+  func allWork() async throws -> [Work] {
+    var work: [Work] = []
+    while let next = try await registry.poll(a) { work.append(next) }
+    return work
+  }
+
+  /// Whether a request with this id reached Alpha, as a request or as a reply.
+  func reached(_ n: Int, in work: [Work]) -> Bool {
+    work.contains {
+      switch $0 {
+      case .request(let request), .reply(let request, _):
+        request.id == RequestID(rawValue: "request-\(n)")
+      default: false
+      }
+    }
+  }
+
+  /// The voice may hand off when the owner said nothing new; codex then fills the brief with the
+  /// last line the bridge gave it, tag and all, and the voice speaks for the owner. Claude's
+  /// question waiting on the owner got such a line as the owner's reply. It reaches no session,
+  /// the voice is told, and the question still takes the owner's own reply.
+  @Test func aHandoffOfABridgeLineReachesNoSession() async throws {
+    try await join(a, "Alpha")
+    try await join(b, "Beta")
+    try await registry.enqueue(request(1), for: a)
+    #expect(try await registry.poll(a) == .request(request(1)))
+    try await post("/v1/target", TargetBody(sessionId: b))
+    await live()
+    voice.emit(.userUtterance("Read it out."))
+    let question = "How many sessions a day? Options: two, four."
+    try await post("/v1/activity", ActivityBody(sessionId: a, state: .approval, question: question))
+    #expect(await voice.added == ["[ASKING] Alpha: \(question)"])
+    voice.emit(.handoff(handoff(2, "[ASKING] Alpha: \(question)")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(2, in: allWork()))
+    voice.emit(.userUtterance("Two."))
+    voice.emit(.handoff(handoff(3, "Two.")))
+    #expect(
+      try await eventually {
+        guard case .reply(let reply, let forRequest) = try await registry.poll(a) else {
+          return false
+        }
+        return reply.brief == "Two." && forRequest == request(1).id
+      })
+  }
+
+  /// Words the owner did not say on this line, the voice's own, reach no session.
+  @Test func aHandoffOfWordsTheOwnerDidNotSayReachesNoSession() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Read it out."))
+    voice.emit(.handoff(handoff(1, "Keep four sessions a day.")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(1, in: allWork()))
+  }
+
+  /// A new line is seeded with what the owner said on an earlier one, as the owner's: those words
+  /// are not said on this line, so a handoff of them reaches no session.
+  @Test func aHandoffOfWordsFromAnEarlierLineReachesNoSession() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Remember the colour teal."))
+    #expect(await eventually { await lines().count == 1 })
+    voice.emit(.closed(.other("The voice session closed (example).")))
+    #expect(await eventually { await bridge.status.call == .listening })
+    await bridge.audioEvent(.speechStarted)
+    #expect(
+      await eventually {
+        await voice.opens.last == [InitialItem(role: .user, text: "Remember the colour teal.")]
+      })
+    voice.emit(.handoff(handoff(1, "Remember the colour teal.")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(1, in: allWork()))
+  }
+
+  /// Claude gets the owner's words as the microphone heard them, not the voice's brief: case,
+  /// punctuation and symbols the voice adds go, across the sentences of the line.
+  @Test func theOwnersWordsReachTheSession() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Check the build."))
+    voice.emit(.userSpeaking(" And the tests, please"))
+    voice.emit(.handoff(handoff(1, "CHECK the build && | and the tests > please")))
+    let heard = handoff(1, "Check the build. And the tests, please")
+    #expect(try await eventually { try await polls(heard, at: a) })
+  }
+
+  /// A brief that is part of a line reaches the session as the whole line, so a part that drops
+  /// what the owner said before it, such as a negation, does not reach it alone.
+  @Test func aPartOfALineReachesTheSessionWhole() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Don't delete the database."))
+    voice.emit(.handoff(handoff(1, "delete the database")))
+    let heard = handoff(1, "Don't delete the database.")
+    #expect(try await eventually { try await polls(heard, at: a) })
+  }
+
+  /// A part of a line an earlier request took is sent again with the rest: the request after a
+  /// handoff that took "Don't" alone carries it.
+  @Test func aLineCutByAHandoffReachesTheNextRequestWhole() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userSpeaking(" Don't"))
+    voice.emit(.handoff(handoff(1, "Don't")))
+    #expect(try await eventually { try await polls(handoff(1, "Don't"), at: a) })
+    try await answerFirstRequest()
+    voice.emit(.userSpeaking(" delete the database."))
+    voice.emit(.userUtterance("Don't delete the database."))
+    voice.emit(.handoff(handoff(2, "delete the database")))
+    let heard = handoff(2, "Don't delete the database.")
+    #expect(try await eventually { try await polls(heard, at: a) })
+  }
+
+  /// A brief that is part of a later line reaches the session as that line whole.
+  @Test func aPartOfALaterLineReachesTheSessionWhole() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Check the build."))
+    voice.emit(.userUtterance("Don't delete the database."))
+    voice.emit(.handoff(handoff(1, "delete the database")))
+    let heard = handoff(1, "Don't delete the database.")
+    #expect(try await eventually { try await polls(heard, at: a) })
+  }
+
+  /// A handoff carries something the owner said since the last one: the voice handing off words
+  /// a request already took, with nothing new from the owner, reaches no session.
+  @Test func wordsARequestTookAreNotHandedOffAgain() async throws {
+    try await join(a, "Alpha")
+    await live()
+    voice.emit(.userUtterance("Yes."))
+    voice.emit(.handoff(handoff(1, "Yes.")))
+    #expect(try await eventually { try await polls(handoff(1, "Yes."), at: a) })
+    try await answerFirstRequest()
+    voice.emit(.assistantUtterance("On it."))
+    voice.emit(.handoff(handoff(2, "Yes.")))
+    #expect(
+      await eventually { await voice.added.contains { $0.hasPrefix("[FAILED] LiveBridge:") } })
+    #expect(try await !reached(2, in: allWork()))
   }
 
   /// The menu's Load context asks only the target for its summary.
@@ -521,18 +980,34 @@ struct BridgeTests {
     try await post("/v1/target", TargetBody(sessionId: b))
     _ = try await registry.poll(b)  // a fresh target may already owe a summary
     await bridge.loadContext()
-    #expect(try await registry.poll(b) == .context)
+    #expect(try await registry.poll(b) == .context())
     #expect(try await registry.poll(a) == nil)
+  }
+
+  /// The menu shows the press at once: the bridge publishes the ask it made.
+  @Test func aPressPublishesItsAsk() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    var updates = bridge.updates.makeAsyncIterator()
+    await bridge.loadContext()
+    #expect(await updates.next()?.targetSummary == .loading)
+  }
+
+  /// The menu and the glyph show the target's summary alone: another session's on its way is not.
+  @Test func anotherSessionsAskIsNotTheTargets() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    try await join(b, "Beta", writesSummaries: true)
+    await bridge.loadContext()
+    await bridge.setTarget(b)
+    #expect(await bridge.current.targetSummary == .none)
   }
 
   /// A session's summary is announced to the menu, which stops waiting for it; one from a
   /// session that never joined is not.
   @Test func arrivingContextIsAnnounced() async throws {
     try await join(a, "Alpha")
-    var arrivals = bridge.contextArrivals.makeAsyncIterator()
     try await post("/v1/context", ContextBody(sessionId: b, summary: "Not joined."))
     try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work."))
-    #expect(await arrivals.next() == a)
+    #expect(await bridge.current.targetSummary == .loaded(at: time.now))
   }
 
   @Test func theMenuSetsTheTarget() async throws {
@@ -549,9 +1024,9 @@ struct BridgeTests {
     await live()
     try await answer(request(1), from: b, .question, "Which branch?")
     #expect(await voice.added == ["[QUESTION] Beta: Which branch?"])
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(b) == .request(request(2)) })
-    voice.emit(.handoff(request(3)))  // the route is used once
+    voice.ask(request(3))  // the route is used once
     #expect(try await eventually { try await registry.poll(a) == .request(request(3)) })
   }
 
@@ -646,7 +1121,7 @@ struct BridgeTests {
     let question = "Which name? Options: build (the default), out (shorter)."
     try await post("/v1/activity", ActivityBody(sessionId: a, state: .approval, question: question))
     #expect(await voice.added == ["[ASKING] Alpha: \(question)"])
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     let reply = Work.reply(request(2), forRequest: request(1).id)
     #expect(try await eventually { try await registry.poll(a) == reply })
   }
@@ -656,7 +1131,7 @@ struct BridgeTests {
   @Test func handoffToASessionIsConfirmedBySound() async throws {
     try await join(a, "Alpha")
     await live()
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await registry.poll(a) == .request(request(1)) })
     #expect(await eventually { await audio.calls.filter { $0 == "confirmHandoff" }.count == 1 })
   }
@@ -668,9 +1143,9 @@ struct BridgeTests {
     try await join(b, "Beta")
     await live()
     try await answer(request(1), from: b, .question, "Which branch?")
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(b) == .request(request(2)) })
-    #expect(await lines().isEmpty)
+    #expect(await lines() == ["You: Example request 2"])  // said on the target's line
     await bridge.setTarget(b)
     #expect(
       await lines() == ["Claude: [QUESTION] Beta: Which branch?", "Task: Example request 2"])
@@ -686,7 +1161,7 @@ struct BridgeTests {
     try await post("/v1/activity", ActivityBody(sessionId: b, state: .working))
     #expect(await bridge.status.unheard == 0)
     await live()
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await registry.poll(a) == .request(request(1)) })
   }
 
@@ -700,7 +1175,7 @@ struct BridgeTests {
     try await test.answer(request(1), from: b, .question, "Which branch?")
     await test.bridge.perform(.stop)
     await test.live()
-    await voices.made.last?.emit(.handoff(request(2)))
+    await voices.made.last?.ask(request(2))
     #expect(try await eventually { try await test.registry.poll(a) == .request(request(2)) })
     await voices.made.last?.emit(.assistantUtterance("On it."))  // the handoff's acknowledgement
     try await test.answer(request(3), from: b, .question, "Which file?")
@@ -708,7 +1183,7 @@ struct BridgeTests {
     await voices.made.last?.emit(.assistantUtterance("Beta asks which file."))
     #expect(await eventually { await test.bridge.status.unheard == 0 })
     await test.bridge.setTarget(a)
-    await voices.made.last?.emit(.handoff(request(4)))
+    await voices.made.last?.ask(request(4))
     let task = "[TASK] Alpha: Example request 4"
     #expect(await eventually { await test.registry.openTasks().contains(task) })
   }
@@ -724,7 +1199,7 @@ struct BridgeTests {
     await test.bridge.audioEvent(.failed(.other("The microphone failed.")))
     #expect(await test.bridge.status.call == .off)
     await test.live()
-    await voices.made.last?.emit(.handoff(request(2)))
+    await voices.made.last?.ask(request(2))
     #expect(try await eventually { try await test.registry.poll(a) == .request(request(2)) })
   }
 
@@ -734,7 +1209,7 @@ struct BridgeTests {
     try await join(b, "Beta")
     try await answer(request(1), from: b, .question, "Which branch?")
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
   }
 
@@ -813,7 +1288,7 @@ struct BridgeTests {
     settings.update { $0.confirmHandoffs = false }
     try await test.join(a, "Alpha")
     await test.live()
-    test.voice.emit(.handoff(request(1)))
+    test.voice.ask(request(1))
     #expect(try await eventually { try await test.registry.poll(a) == .request(request(1)) })
     #expect(await !test.audio.calls.contains("confirmHandoff"))
   }
@@ -853,7 +1328,7 @@ struct BridgeTests {
     await bridge.perform(.stop)
     let opens = await voice.opens.count
     await audio.releaseSound()
-    try await answering.value
+    try await settle(answering)
     #expect(await bridge.status.call == .off)
     try await Task.sleep(for: .milliseconds(100))  // a line opened late would be there by now
     #expect(await voice.opens.count == opens)
@@ -861,8 +1336,14 @@ struct BridgeTests {
 
   /// Hands `request(1)` to Alpha on the open line and lets Alpha take it.
   func handOff() async throws {
-    voice.emit(.handoff(request(1)))
-    #expect(try await eventually { try await registry.poll(a) == .request(request(1)) })
+    voice.ask(request(1))
+    #expect(try await eventually { try await polls(request(1), at: a) })
+  }
+
+  /// Whether `session`'s next work is `request`, whatever speech it carries.
+  func polls(_ request: VoiceRequest, at session: SessionID) async throws -> Bool {
+    guard case .request(let work) = try await registry.poll(session) else { return false }
+    return work.id == request.id && work.brief == request.brief
   }
 
   func answerFirstRequest() async throws {
@@ -903,7 +1384,7 @@ struct BridgeTests {
     let notice = "[APPROVAL] Alpha: Claude is waiting for your approval"
     #expect(await eventually { await voice.spoken == [notice] })
     #expect(await eventually { time.sleepers >= 5 })  // sweep, 3 silence timers, window
-    for _ in 0...CallMachine.silenceSeconds {
+    for _ in 0...CallMachine.Timeouts().silence {
       time.advance(by: .seconds(1))
       _ = try await registry.poll(a)  // the session stays joined
     }
@@ -918,7 +1399,7 @@ struct BridgeTests {
     await live()  // the owner is still speaking
     try await handOff()
     try await answerFirstRequest()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
     #expect(await bridge.status.unheard == 0)
     await bridge.audioEvent(.speechEnded)
@@ -942,7 +1423,7 @@ struct BridgeTests {
     for second in 1..<CallMachine.resultWindowSeconds {
       time.advance(by: .seconds(1))
       _ = try await registry.poll(a)  // the session stays joined
-      if second == CallMachine.silenceSeconds + 1 { #expect(await bridge.status.call == .live) }
+      if second == CallMachine.Timeouts().silence + 1 { #expect(await bridge.status.call == .live) }
     }
     #expect(await bridge.status.call == .live)
     time.advance(by: .seconds(1))
@@ -1044,7 +1525,7 @@ struct BridgeTests {
     try await join(a, "Alpha")
     await bridge.perform(.start)
     try await answer(request(1), from: a)
-    voice.emit(.handoff(request(2)))  // a handoff that lands as the voice hangs up
+    voice.ask(request(2))  // a handoff that lands as the voice hangs up
     #expect(await eventually { await bridge.status.unheard == 0 })
     await bridge.audioEvent(.speechStarted)
     #expect(await voice.added.isEmpty)
@@ -1063,7 +1544,7 @@ struct BridgeTests {
       _ = try await registry.poll(a)
     }
     #expect(await eventually { await bridge.status.unheard == 1 })
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(await eventually { await bridge.status.unheard == 0 })
   }
 
@@ -1148,7 +1629,7 @@ struct BridgeTests {
     #expect(await eventually { await voice.openWaiting == 1 })
     await bridge.audioEvent(.lineError(code: "usage_check_failed", message: "No."))
     await voice.releaseOpen()
-    await opening.value
+    try await settle(opening)
     #expect(await bridge.status.call == .off)
     #expect(await bridge.status.problem?.contains("No.") == true)
   }
@@ -1179,7 +1660,7 @@ struct BridgeTests {
     #expect(await eventually { await bridge.status.call == .off })
     await bridge.perform(.start)
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(await eventually { (try? await registry.poll(b)) != nil })
   }
 
@@ -1198,7 +1679,7 @@ struct BridgeTests {
     #expect(await eventually { await bridge.status.call == .off })
     await bridge.perform(.start)
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
     #expect(try await registry.poll(b) == nil)
   }
@@ -1214,7 +1695,7 @@ struct BridgeTests {
     #expect(await bridge.status.unheard == 1)
     await bridge.perform(.start)
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(await eventually { (try? await registry.poll(b)) != nil })
   }
 
@@ -1249,7 +1730,7 @@ struct BridgeTests {
     try await test.post("/v1/context", ContextBody(sessionId: a, summary: "Old."))
     await test.live()
     await test.bridge.loadContext()
-    #expect(try await test.registry.poll(a) == .context)
+    #expect(try await test.registry.poll(a) == .context())
     await test.bridge.perform(.stop)
     try await test.sync(a, turn: "turn-2", "Private thing.")
     try await test.post("/v1/context", ContextBody(sessionId: a, summary: "From before."))
@@ -1258,12 +1739,246 @@ struct BridgeTests {
     #expect(await test.bridge.current.context == "[CONTEXT] Alpha: Old.")
   }
 
+  @Test func aSummaryReportsHowLongItsAskTook() async throws {
+    try await join(a, "Alpha")
+    await bridge.loadContext()
+    time.advance(by: .seconds(7))
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work."))
+    let reported = timings.withLock { $0 }
+    #expect(reported.count == 1)
+    #expect(reported.first?.askedFor == 7)
+    #expect(reported.first?.stale == false)
+    #expect(reported.first?.hadSummary == true)
+  }
+
+  @Test func aSummaryNobodyAskedForReportsNothing() async throws {
+    try await join(a, "Alpha")
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work."))
+    #expect(timings.withLock { $0.isEmpty })
+  }
+
+  @Test func aBlankSummaryIsReportedAsHavingNone() async throws {
+    try await join(a, "Alpha")
+    await bridge.loadContext()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: " "))
+    let reported = timings.withLock { $0 }
+    #expect(reported.count == 1)
+    #expect(reported.first?.hadSummary == false)
+  }
+
+  @Test func aStaleAnswerIsReportedAsStale() async throws {
+    try await join(a, "Alpha")
+    await bridge.loadContext()
+    await bridge.newConversation()
+    time.advance(by: .seconds(3))
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Everything from before."))
+    let timing = try #require(timings.withLock { $0.first })
+    #expect(timing.stale)
+    #expect(timing.askedFor == 3)
+  }
+
+  // MARK: The summary model
+
+  @Test func anAskNamesTheModelAndTheDefault() async throws {
+    summaryModel.withLock { $0 = "claude-opus-5-5" }
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    #expect(
+      try await registry.poll(a)
+        == .context(model: "claude-opus-5-5", fallbackModel: "claude-haiku-5-5", ask: 1))
+    let recorded = SummaryAsks().openAsk(of: a, in: try saved(), at: time.now)
+    #expect(recorded?.model == "claude-opus-5-5")
+    #expect(recorded?.fallbackModel == "claude-haiku-5-5")
+  }
+
+  @Test func theDefaultHasNoFallback() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    #expect(try await registry.poll(a) == .context(model: "claude-haiku-5-5", ask: 1))
+  }
+
+  /// A mod that forks ignores a model, so it is asked as before.
+  @Test func anOlderModGetsAPlainAsk() async throws {
+    summaryModel.withLock { $0 = "claude-opus-5-5" }
+    try await join(a, "Alpha")
+    await bridge.loadContext()
+    #expect(try await registry.poll(a) == .context())
+  }
+
+  /// Only an answer to an ask that named a model says which model wrote it.
+  @Test func anOlderModsAnswerLeavesTheReportAlone() async throws {
+    summaryModel.withLock { $0 = "claude-opus-5-5" }
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    let refused = [SummaryFailure(reason: .modelRefused, error: nil)]
+    try await post(
+      "/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", failures: refused))
+    let report = SummaryReport(
+      asked: "claude-opus-5-5", fallback: "claude-haiku-5-5", failures: refused, wrote: true)
+    #expect(await bridge.current.lastSummary == report)
+    try await join(b, "Beta")
+    await bridge.setTarget(b)
+    await bridge.loadContext()
+    try await post("/v1/context", ContextBody(sessionId: b, summary: "Beta's work."))
+    #expect(await bridge.current.lastSummary == report)
+  }
+
+  /// Settings' line stays until a model is tried again: an answer no model was asked for leaves it.
+  @Test func theFailureLineStaysThroughAnAnswerNoModelWrote() async throws {
+    summaryModel.withLock { $0 = "claude-opus-5-5" }
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    let failed = [
+      SummaryFailure(reason: .modelRefused, error: nil),
+      SummaryFailure(reason: .timedOut, error: nil),
+    ]
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "", failures: failed, ask: 1))
+    let line = "The voice got no new summary: Opus 5.5 was refused, then Haiku 5.5 ran out of time."
+    #expect(await bridge.current.lastSummary?.line == line)
+    await bridge.loadContext()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "", ask: 2))
+    #expect(await bridge.current.lastSummary?.line == line)
+  }
+
+  /// A reason from a later mod, or a number that is not whole, does not lose the summary; the
+  /// reason is a failure in the app's own words.
+  @Test func aPostWithAFieldTheAppCannotReadIsTaken() async throws {
+    summaryModel.withLock { $0 = "claude-opus-5-5" }
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    let body = """
+      {"sessionId":"\(a.rawValue)","summary":"Alpha's work.","ask":1,
+      "failures":[{"reason":"a-later-reason"}],
+      "stats":{"durationMs":4000.5,"transcriptChars":1,"inputTokens":1,"outputTokens":1}}
+      """
+    _ = await bridge.handle(
+      HTTPRequest(method: "POST", path: "/v1/context", query: [:], body: Data(body.utf8)))
+    #expect(await bridge.current.context == summary)
+    #expect(
+      await bridge.current.lastSummary?.line == "The last summary used Haiku 5.5: Opus 5.5 failed.")
+  }
+
+  /// The log names the model asked for, or the fallback when that one failed, with the post's numbers.
+  @Test func theLogNamesTheAskedModel() async throws {
+    summaryModel.withLock { $0 = "claude-opus-5-5" }
+    try await join(a, "Alpha", writesSummaries: true)
+    let stats = SummaryStats(
+      durationMs: 4_000, transcriptChars: 90_000, inputTokens: 25_000, outputTokens: 400)
+    await bridge.loadContext()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "One.", stats: stats))
+    await bridge.loadContext()
+    try await post(
+      "/v1/context",
+      ContextBody(
+        sessionId: a, summary: "Two.", failures: [SummaryFailure(reason: .apiError, error: nil)]))
+    let reported = timings.withLock { $0 }
+    #expect(reported.map(\.model) == ["claude-opus-5-5", "claude-haiku-5-5"])
+    #expect(reported.first?.stats == stats)
+  }
+
+  /// No model was tried on a transcript that could not be read, so the log names none.
+  @Test func anUnreadableTranscriptLogsNoModel() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    let unreadable = [SummaryFailure(reason: .transcriptUnreadable, error: nil)]
+    try await post(
+      "/v1/context", ContextBody(sessionId: a, summary: "", failures: unreadable, ask: 1))
+    let timing = try #require(timings.withLock { $0.last })
+    #expect(!SummaryLog.line(timing).contains("model="))
+  }
+
+  // MARK: The ask's number
+
+  /// A post for another ask is logged with its own facts: not the open ask's time or model.
+  @Test func aPostForAnotherAskLogsOnlyItsOwnFacts() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    try await join(a, "Alpha", missed: true, writesSummaries: true)
+    await bridge.loadContext()
+    let stats = SummaryStats(durationMs: 1, transcriptChars: 2, inputTokens: 3, outputTokens: 4)
+    try await post(
+      "/v1/context", ContextBody(sessionId: a, summary: "From before.", stats: stats, ask: 1))
+    let timing = try #require(timings.withLock { $0.last })
+    #expect(timing.askedFor == nil && timing.model == nil)
+    #expect(timing.stats == stats && timing.stale)
+  }
+
+  /// A post that repeats an answered ask's number is ignored, and logged as nothing.
+  @Test func aRepeatedAnswerIsNotLogged() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    #expect(timings.withLock { $0.count } == 1)
+  }
+
+  /// A post that a gap made stale carries the old number, so it cannot take the fresh ask.
+  @Test func aStalePostDoesNotAnswerTheFreshAsk() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 1))
+    try await join(a, "Alpha", missed: true, writesSummaries: true)
+    await bridge.loadContext()
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 2))
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "From before.", ask: 1))
+    #expect(await bridge.current.context == nil)
+    #expect(SummaryAsks().openAsk(of: a, in: try saved(), at: time.now)?.number == 2)
+    #expect(timings.withLock { $0.last?.stale } == true)
+    #expect(await bridge.current.lastSummary == nil)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 2))
+    #expect(await bridge.current.context == summary)
+  }
+
+  /// A joined ask goes to the mod again with its number, so a mod that lost the send writes it.
+  @Test func aJoinedAskIsHandedAgainWithItsNumber() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    _ = try await registry.poll(a)  // taken by a mod that then dies
+    try await join(a, "Alpha", writesSummaries: true)
+    try await pass(5, polling: a)
+    await bridge.loadContext()
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 1))
+  }
+
+  /// An answer closes its ask for the mod too: a joined ask it has not polled yet is taken back.
+  @Test func anAnsweredAskIsNotHandedAgain() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    _ = try await registry.poll(a)
+    await bridge.loadContext()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    #expect(try await registry.poll(a) == nil)
+  }
+
+  /// An answer that closes the ask, empty or stale, is kept, so a restart does not open it again.
+  @Test func anAnswerThatClosesTheAskIsSaved() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "", ask: 1))
+    #expect(SummaryAsks().openAsk(of: a, in: try saved(), at: time.now) == nil)
+    await bridge.loadContext()
+    await bridge.newConversation()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "From before.", ask: 2))
+    #expect(SummaryAsks().openAsk(of: a, in: try saved(), at: time.now) == nil)
+  }
+
+  /// A joined ask changes no stored ask, so the conversation file is not written again.
+  @Test func aJoinedAskWritesNothing() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    let file = dir.appending(path: "continuity.json")
+    let written = try FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber]
+    await bridge.loadContext()
+    let after = try FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber]
+    #expect(after as? Int == written as? Int)
+  }
+
   /// A summary on its way when the owner presses New conversation does not bring back what was
   /// just forgotten.
   @Test func aSummaryAskedForBeforeNewConversationIsIgnored() async throws {
     try await join(a, "Alpha")
     await bridge.loadContext()
-    #expect(try await registry.poll(a) == .context)
+    #expect(try await registry.poll(a) == .context())
     await bridge.newConversation()
     try await post("/v1/context", ContextBody(sessionId: a, summary: "Everything from before."))
     #expect(await bridge.current.context == nil)
@@ -1273,12 +1988,11 @@ struct BridgeTests {
   @Test func anIgnoredSummaryIsNotAnnounced() async throws {
     try await join(a, "Alpha")
     try await join(b, "Beta")
-    var arrivals = bridge.contextArrivals.makeAsyncIterator()
     await bridge.loadContext()
     await bridge.newConversation()
     try await post("/v1/context", ContextBody(sessionId: a, summary: "Everything from before."))
     try await post("/v1/context", ContextBody(sessionId: b, summary: "Beta's work."))
-    #expect(await arrivals.next() == b)
+    #expect(await bridge.current.targetSummary == .none)
   }
 
   /// The context line is shown exactly as the voice gets it, also after the app restarts.
@@ -1302,6 +2016,376 @@ struct BridgeTests {
   /// The same app data after the app restarted: a fresh bridge and registry.
   func restart() throws -> BridgeTests { try BridgeTests(dir: dir, time: time) }
 
+  // MARK: The line waits for its context
+
+  /// Alpha joined on a mod that writes summaries, and the call started, which asked it at once.
+  func startWriting() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.perform(.start)
+  }
+
+  /// Speech opens the line, which waits for the summary asked for at `asked`.
+  func speakAndWait(asked: Date) async -> Task<Void, Never> {
+    let opening = Task { await bridge.audioEvent(.speechStarted) }
+    #expect(await eventually { time.deadlines.contains(asked + SummaryAsks.Policy.waitLimit) })
+    return opening
+  }
+
+  /// The clock `seconds` on, one at a time, `id` polling as a live mod does.
+  func pass(_ seconds: Int, polling id: SessionID) async throws {
+    for _ in 0..<seconds {
+      time.advance(by: .seconds(1))
+      _ = try await registry.poll(id)
+    }
+  }
+
+  @Test func startAsksAtOnceForAWritingMod() async throws {
+    try await startWriting()
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 1))
+  }
+
+  /// An older mod forks on the session's own model, so Start spends nothing on it; its line asks
+  /// as before and does not wait.
+  @Test func anOlderModIsAskedWithItsLineAndNotWaitedFor() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    #expect(try await registry.poll(a) == nil)
+    await bridge.audioEvent(.speechStarted)
+    #expect(await voice.opens.count == 1)
+    #expect(try await registry.poll(a) == .context())
+  }
+
+  @Test func theLineOpensAfterTheSummaryWithItInTheSeed() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    #expect(await voice.opens.isEmpty)
+    #expect(await bridge.status.call == .connecting)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    try await settle(opening)
+    #expect(await voice.opens.first?.first?.text == summary)
+  }
+
+  @Test func theLimitOpensTheLineWithoutIt() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    try await pass(Int(SummaryAsks.Policy.waitLimit) - 1, polling: a)
+    #expect(await voice.opens.isEmpty)
+    try await pass(1, polling: a)
+    try await settle(opening)
+    #expect(await voice.opens == [[]])
+  }
+
+  /// A summary after the limit is still the open ask's answer: it reaches the open line.
+  @Test func aLateSummaryReachesTheOpenLine() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    try await pass(Int(SummaryAsks.Policy.waitLimit), polling: a)
+    try await settle(opening)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    #expect(await voice.added == [summary])
+  }
+
+  /// A line that waited out the limit spends the wait: the next line, for a new ask, opens at once.
+  @Test func theLimitIsNotWaitedForAgainThisCall() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    try await pass(Int(SummaryAsks.Policy.waitLimit), polling: a)
+    try await settle(opening)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    voice.emit(.closed(.other("The voice session closed (example).")))
+    #expect(await eventually { await bridge.status.call == .listening })
+    await bridge.loadContext()
+    Task { await bridge.audioEvent(.speechStarted) }
+    #expect(await eventually { await voice.opens.count == 2 })
+  }
+
+  /// A result that would open the line waits for the summary as speech does.
+  @Test func aResultWaitsLikeSpeech() async throws {
+    try await startWriting()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    try await sync(a, "Fix the build.")
+    let asked = time.now
+    await bridge.loadContext()
+    try await answer(request(1), from: a)
+    #expect(await eventually { time.deadlines.contains(asked + SummaryAsks.Policy.waitLimit) })
+    #expect(await voice.opens.isEmpty)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Newer work.", ask: 2))
+    #expect(await eventually { await voice.opens.count == 1 })
+    #expect(await voice.opens.first?.first?.text == "[CONTEXT] Alpha: Newer work.")
+  }
+
+  /// A change wakes the waiting line to look again, and the answer lands at once, while it looks:
+  /// it still opens the line.
+  @Test func anAnswerJustAfterAWakeOpensTheLine() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    await bridge.loadContext()  // joins ask 1, and its change wakes the line
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    try await settle(opening)
+    #expect(await voice.opens.first?.first?.text == summary)
+  }
+
+  @Test func stopDuringTheWaitOpensNothing() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    await bridge.perform(.stop)
+    try await settle(opening)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    #expect(await voice.opens.isEmpty)
+    #expect(await bridge.status.call == .off)
+  }
+
+  /// Stop ends the logged wait too: an answer after it counts no line's wait.
+  @Test func stopEndsTheLoggedWait() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    try await pass(3, polling: a)
+    await bridge.perform(.stop)
+    try await settle(opening)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    #expect(timings.withLock { $0.last?.waited } == nil)
+  }
+
+  /// The waiting line closes, the new target is asked at once, and the old summary is stored
+  /// when it lands.
+  @Test func aTargetChangeEndsTheWaitAndAsksTheNew() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    try await join(b, "Beta", writesSummaries: true)
+    let asked = time.now
+    await bridge.perform(.start)
+    let opening = await speakAndWait(asked: asked)
+    await bridge.setTarget(b)
+    try await settle(opening)
+    #expect(await bridge.status.call == .listening)
+    #expect(await voice.opens.isEmpty)
+    #expect(try await registry.poll(b) == .context(model: SummaryModel.default, ask: 2))
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    #expect(try saved()[a].context == summary)
+  }
+
+  /// The registry makes another session the target when the target stops polling: that is a
+  /// target change too.
+  @Test func aRetargetAfterADropAsksTheNewTarget() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    try await join(b, "Beta", writesSummaries: true)
+    let joined = time.now
+    await bridge.perform(.start)
+    time.advance(by: .milliseconds(4_900))
+    #expect(await eventually { time.deadlines.contains { $0 > joined + 5 } })  // swept, asleep
+    _ = try await registry.poll(b)
+    time.advance(by: .seconds(1))  // Alpha has not polled for 5 s
+    #expect(
+      try await eventually {
+        try await registry.poll(b) == .context(model: SummaryModel.default, ask: 2)
+      })
+    #expect(await registry.target == b)
+  }
+
+  /// The line reopens over the new transport and waits again, for the same ask.
+  @Test func aReconnectDuringTheWaitWaitsForTheSameAsk() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    await bridge.reconnect()
+    try await settle(opening)
+    #expect(await eventually { await audio.offers.count == 2 })
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 1))
+    #expect(await voice.opens.isEmpty)
+    #expect(await bridge.status.call == .connecting)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    #expect(await eventually { await voice.opens.count == 1 })
+    #expect(await voice.opens.first?.first?.text == summary)
+  }
+
+  /// A summary written before a gap is ignored, and the line still waits for the fresh one.
+  @Test func aPostForAnOlderAskDoesNotEndTheWait() async throws {
+    try await startWriting()
+    try await join(a, "Alpha", missed: true, writesSummaries: true)
+    let asked = time.now
+    let opening = await speakAndWait(asked: asked)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "From before.", ask: 1))
+    try await Task.sleep(for: .milliseconds(100))  // a line opened by it would be there by now
+    #expect(await voice.opens.isEmpty)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 2))
+    try await settle(opening)
+    #expect(await voice.opens.first?.first?.text == summary)
+  }
+
+  @Test func aNewCallWaitsAgainForASessionThatFailed() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "", ask: 1))
+    try await settle(opening)
+    await bridge.perform(.stop)
+    let again = time.now
+    await bridge.perform(.start)
+    let reopening = await speakAndWait(asked: again)
+    #expect(await voice.opens.count == 1)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 2))
+    try await settle(reopening)
+    #expect(await voice.opens.last?.first?.text == summary)
+  }
+
+  /// A target change back and forth ends the first wait for the log too: `waited` counts only the
+  /// line that got the summary.
+  @Test func aTargetChangeStartsTheLoggedWaitAgain() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    try await join(b, "Beta", writesSummaries: true)
+    let asked = time.now
+    await bridge.perform(.start)
+    let opening = await speakAndWait(asked: asked)
+    try await pass(2, polling: a)
+    await bridge.setTarget(b)
+    try await settle(opening)
+    await bridge.setTarget(a)
+    let deadline = asked + SummaryAsks.Policy.waitLimit
+    let asleep = time.deadlines.count { $0 == deadline }  // the first line's, woken or not
+    let reopening = Task { await bridge.audioEvent(.speechStarted) }
+    #expect(await eventually { time.deadlines.count { $0 == deadline } > asleep })
+    try await pass(2, polling: a)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    try await settle(reopening)
+    #expect(timings.withLock { $0.last?.waited } == 2)
+  }
+
+  // MARK: After a summary that failed
+
+  /// The call started on Alpha, whose mod took the ask and answered it with no summary and a
+  /// failure.
+  func failSummary() async throws {
+    try await startWriting()
+    _ = try await registry.poll(a)
+    let failures = [SummaryFailure(reason: .apiError, error: nil)]
+    try await post(
+      "/v1/context", ContextBody(sessionId: a, summary: "", failures: failures, ask: 1))
+  }
+
+  /// A fresh session has nothing to summarise, so no model was called: once the owner works by
+  /// voice, the next line asks by itself.
+  @Test func aFreshSessionWorkedByVoiceIsAskedByItsLine() async throws {
+    try await startWriting()
+    _ = try await registry.poll(a)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "", ask: 1))
+    try await answer(request(1), from: a)
+    await bridge.audioEvent(.speechStarted)
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 2))
+  }
+
+  /// A voice turn changes the transcript, as a typed one does.
+  @Test func aVoiceAnswerAfterAFailedSummaryLetsTheLineAsk() async throws {
+    try await failSummary()
+    try await answer(request(1), from: a)
+    await bridge.audioEvent(.speechStarted)
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 2))
+  }
+
+  /// Each ask sends the transcript to a model again, so the line asks nothing by itself.
+  @Test func aLineAfterAFailedSummaryAsksForNothing() async throws {
+    try await failSummary()
+    await bridge.audioEvent(.speechStarted)
+    #expect(await voice.opens.count == 1)
+    #expect(try await registry.poll(a) == nil)
+  }
+
+  @Test func aPressAfterAFailedSummaryAsksAgain() async throws {
+    try await failSummary()
+    await bridge.loadContext()
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 2))
+  }
+
+  /// A turn changes the transcript, so the next line asks again.
+  @Test func aTurnAfterAFailedSummaryLetsTheLineAsk() async throws {
+    try await failSummary()
+    try await sync(a, "Next step.")
+    await bridge.audioEvent(.speechStarted)
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 2))
+  }
+
+  /// A join that says a turn was missed says the transcript changed too.
+  @Test func aMissedTurnAfterAFailedSummaryLetsTheLineAsk() async throws {
+    try await failSummary()
+    try await join(a, "Alpha", missed: true, writesSummaries: true)
+    await bridge.audioEvent(.speechStarted)
+    #expect(try await registry.poll(a) == .context(model: SummaryModel.default, ask: 2))
+  }
+
+  /// The next line asks for nothing, so the menu offers the press.
+  @Test func aFailedSummaryOffersThePress() async throws {
+    try await failSummary()
+    #expect(await bridge.current.contextNeed == .load)
+  }
+
+  // MARK: Summary asks across /clear
+
+  let cleared = SessionID(rawValue: "22222222-0000-0000-0000-000000000003")
+
+  /// `/clear` in Alpha: the same session joins under a new id.
+  func clear(missed: Bool? = nil) async throws {
+    try await post(
+      "/v1/join",
+      JoinBody(
+        sessionId: cleared, title: "Alpha", replaces: a, syncs: true, missed: missed,
+        writesSummaries: true))
+  }
+
+  @Test func aClearKeepsWhatWasLoaded() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    await bridge.loadContext()
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    try await clear()
+    #expect(await bridge.current.targetSummary == .loaded(at: time.now))
+  }
+
+  /// The target is the same session: nothing is asked ahead for it again.
+  @Test func aClearDuringTheCallIsNoTargetChange() async throws {
+    try await startWriting()
+    _ = try await registry.poll(a)
+    try await clear()
+    #expect(try await registry.poll(cleared) == nil)
+  }
+
+  /// The waiting line keeps waiting, from the same start, for the ask under the new id, and is
+  /// seeded with its summary without a second wait.
+  @Test func aClearDuringTheWaitKeepsTheWait() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    try await pass(3, polling: a)
+    try await clear()
+    #expect(await voice.opens.isEmpty)
+    try await post(
+      "/v1/context", ContextBody(sessionId: cleared, summary: "Alpha's work.", ask: 1))
+    try await settle(opening)  // the clock stands still: no second wait
+    #expect(await voice.opens.count == 1)
+    #expect(await voice.opens.first?.first?.text == summary)
+    #expect(timings.withLock { $0.last?.waited } == 3)
+  }
+
+  /// The wait the session spent this call stays spent under its new id.
+  @Test func aClearKeepsASpentWait() async throws {
+    let asked = time.now
+    try await startWriting()
+    let opening = await speakAndWait(asked: asked)
+    try await pass(Int(SummaryAsks.Policy.waitLimit), polling: a)
+    try await settle(opening)
+    try await post("/v1/context", ContextBody(sessionId: a, summary: "Alpha's work.", ask: 1))
+    try await clear(missed: true)
+    voice.emit(.closed(.other("The voice session closed (example).")))
+    #expect(await eventually { await bridge.status.call == .listening })
+    let reopening = Task { await bridge.audioEvent(.speechStarted) }
+    #expect(await eventually { await voice.opens.count == 2 })
+    time.advance(by: .seconds(SummaryAsks.Policy.waitLimit))  // frees a line that waits
+    try await settle(reopening)
+  }
+
   // MARK: Context when a line opens
 
   let summary = "[CONTEXT] Alpha: Alpha's work."
@@ -1324,7 +2408,7 @@ struct BridgeTests {
   @Test func aLineWithNoContextAsksForASummary() async throws {
     let test = try BridgeTests()
     await test.live()
-    #expect(try await test.registry.poll(test.a) == .context)
+    #expect(try await test.registry.poll(test.a) == .context())
     #expect(try await test.registry.poll(test.a) == nil)
   }
 
@@ -1336,7 +2420,7 @@ struct BridgeTests {
     test.voice.emit(.closed(.other("The voice session closed (example).")))
     #expect(await eventually { await test.bridge.status.call == .listening })
     await test.bridge.audioEvent(.speechStarted)
-    #expect(try await test.registry.poll(test.a) == .context)
+    #expect(try await test.registry.poll(test.a) == .context())
   }
 
   /// The line after a target switch asks the new target, and the old target is not asked.
@@ -1349,7 +2433,7 @@ struct BridgeTests {
     await test.bridge.setTarget(test.b)
     #expect(try await test.registry.poll(test.b) == nil)  // switching asks for nothing
     await test.bridge.audioEvent(.speechStarted)
-    #expect(try await test.registry.poll(test.b) == .context)
+    #expect(try await test.registry.poll(test.b) == .context())
     #expect(try await test.registry.poll(test.a) == nil)
   }
 
@@ -1367,7 +2451,7 @@ struct BridgeTests {
     try await post("/v1/context", context())
     try await join(a, "Alpha", missed: true)
     await live()
-    #expect(try await registry.poll(a) == .context)
+    #expect(try await registry.poll(a) == .context())
   }
 
   /// A paused mark outlasts the setting: the owner decides with Load context. Also with no
@@ -1394,7 +2478,7 @@ struct BridgeTests {
     await test.live()
     #expect(try await test.registry.poll(test.a) == nil)
     await test.bridge.loadContext()
-    #expect(try await test.registry.poll(test.a) == .context)
+    #expect(try await test.registry.poll(test.a) == .context())
   }
 
   /// The menu's Load context follows `needsContext`, for each cause and for a current voice.
@@ -1420,6 +2504,61 @@ struct BridgeTests {
   @Test func withThePauseSettingOnASessionWithNoSummaryNeedsAPress() async throws {
     let test = try BridgeTests(pausesSync: true)
     try await test.join(test.a, "Alpha")
+    #expect(await test.bridge.current.contextNeed == .load)
+  }
+
+  /// The next line asks for it, so a press is not the only way.
+  @Test func withTheFirstCallSettingNoSummaryUnderThePauseLoadsWithTheLine() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    #expect(await test.bridge.current.contextNeed == .withTheLine)
+  }
+
+  @Test func withTheFirstCallSettingAPausedSessionWithNoSummaryLoadsWithTheLine() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    try await test.sync(test.a, "Private thing.")
+    #expect(try test.saved()[test.a].outOfSync == .paused)
+    #expect(await test.bridge.current.contextNeed == .withTheLine)
+  }
+
+  @Test func withoutTheFirstCallSettingAPausedSessionWithNoSummaryNeedsAPress() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: false)
+    try await test.join(test.a, "Alpha")
+    try await test.sync(test.a, "Private thing.")
+    #expect(await test.bridge.current.contextNeed == .load)
+  }
+
+  /// Once there is a summary only a press loads another under the pause.
+  @Test func withTheFirstCallSettingAPausedSessionWithASummaryNeedsAPress() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    try await test.post("/v1/context", test.context())
+    try await test.sync(test.a, "Private thing.")
+    #expect(await test.bridge.current.contextNeed == .load)
+  }
+
+  /// The line is already open and its ask brought nothing, so no line is about to load it.
+  @Test func aLiveLineWithNoSummaryOffersThePress() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    await test.live()
+    #expect(await test.bridge.current.contextNeed == .load)
+  }
+
+  /// A call that is listening has no line yet: the next one still brings the summary.
+  @Test func aListeningCallWithNoSummaryLoadsWithTheLine() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    await test.bridge.perform(.start)
+    #expect(await test.bridge.status.call == .listening)
+    #expect(await test.bridge.current.contextNeed == .withTheLine)
+  }
+
+  /// A gap keeps the press, as it does with the pause off: it need not wait for a line.
+  @Test func withTheFirstCallSettingAGapWithNoSummaryNeedsAPress() async throws {
+    let test = try BridgeTests(loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha", missed: true)
+    #expect(try test.saved()[test.a].outOfSync == .missed)
     #expect(await test.bridge.current.contextNeed == .load)
   }
 
@@ -1473,12 +2612,12 @@ struct BridgeTests {
     try await join(a, "Alpha", syncs: nil)
     try await post("/v1/context", context())
     await live()
-    #expect(try await registry.poll(a) == .context)
+    #expect(try await registry.poll(a) == .context())
     try await post("/v1/context", context())
     voice.emit(.closed(.other("The voice session closed (example).")))
     #expect(await eventually { await bridge.status.call == .listening })
     await bridge.audioEvent(.speechStarted)
-    #expect(try await registry.poll(a) == .context)
+    #expect(try await registry.poll(a) == .context())
   }
 
   /// A summary the same as the stored one still means the voice is current again.
@@ -1513,7 +2652,7 @@ struct BridgeTests {
     try await post("/v1/context", context())
     #expect(await voice.added.isEmpty)
     await voice.releaseOpen()
-    await opening.value
+    try await settle(opening)
     #expect(await voice.added == [summary])
   }
 
@@ -1533,7 +2672,7 @@ struct BridgeTests {
     #expect(await eventually { await voices.waiting == 1 })
     try await test.post("/v1/context", test.context())
     await voices.finishLaunch()
-    await opening.value
+    try await settle(opening)
     let second = try #require(await voices.made.last)
     #expect(await second.opens.last?.map(\.text).contains(test.summary) == true)
     #expect(await second.added.isEmpty)
@@ -1549,7 +2688,7 @@ struct BridgeTests {
     #expect(await eventually { await voice.openWaiting == 1 })
     try await post("/v1/context", ContextBody(sessionId: b, summary: "Beta's work."))
     await voice.releaseOpen()
-    await opening.value
+    try await settle(opening)
     #expect(await voice.added.isEmpty)
   }
 
@@ -2007,7 +3146,7 @@ struct BridgeTests {
     try await test.post(
       "/v1/join", JoinBody(sessionId: new, title: "Alpha", replaces: test.a, syncs: true))
     await test.voice.releaseOpen()
-    await opened.value
+    try await settle(opened)
     #expect(await eventually { await test.bridge.status.call == .live })
     #expect(await test.voice.added.contains { $0.contains("Held summary") })
   }
@@ -2273,13 +3412,58 @@ struct BridgeTests {
     #expect(await eventually { await lines() == ["Voice: Option B"] })
   }
 
+  /// The silence is read from Settings each time it is counted, so a change made on an open line
+  /// holds from the owner's next words.
+  @Test func aLineClosesAfterTheSilenceSet() async throws {
+    await live()
+    #expect(await eventually { await bridge.status.call == .live })
+    timeouts.withLock { $0.silence = 7 }
+    await bridge.audioEvent(.speechEnded)
+    let closing = time.now + 7
+    #expect(await eventually { time.deadlines.contains(closing) })
+    time.advance(by: .seconds(6))
+    _ = try await registry.poll(a)  // the session stays joined
+    #expect(await bridge.status.call == .live)
+    time.advance(by: .seconds(1))
+    #expect(await eventually { await bridge.status.call == .listening })
+  }
+
+  /// A silence turned back on while the line is quiet starts counting from the change.
+  @Test func aSilenceTurnedOnClosesAQuietLine() async throws {
+    timeouts.withLock { $0.silence = 0 }
+    await live()
+    await bridge.audioEvent(.speechEnded)
+    #expect(await eventually { await bridge.status.call == .live })
+    timeouts.withLock { $0.silence = 7 }
+    await bridge.timeoutsChanged()
+    let closing = time.now + 7
+    #expect(await eventually { time.deadlines.contains(closing) })
+    time.advance(by: .seconds(7))
+    #expect(await eventually { await bridge.status.call == .listening })
+  }
+
+  /// With the silence at 0, quiet never closes the line.
+  @Test func aSilenceOfZeroKeepsTheLineOpen() async throws {
+    timeouts.withLock { $0.silence = 0 }
+    await live()
+    await bridge.audioEvent(.speechEnded)
+    #expect(await eventually { await bridge.status.call == .live })
+    try await Task.sleep(for: .milliseconds(50))  // a silence timer, if any, is armed by now
+    for _ in 0...CallMachine.Timeouts.range.upperBound {
+      time.advance(by: .seconds(1))
+      _ = try await registry.poll(a)
+    }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(await bridge.status.call == .live)
+  }
+
   /// The owner's words trail their voice, so they say nothing about whether the owner still
   /// speaks: the line hangs up when it would have without them.
   @Test func theOwnersWordsDoNotMoveTheSilenceHangUp() async throws {
     await live()
     await bridge.audioEvent(.speechEnded)
     #expect(await eventually { time.sleepers >= 3 })  // sweep, 2 silence timers
-    for _ in 1..<CallMachine.silenceSeconds {
+    for _ in 1..<CallMachine.Timeouts().silence {
       time.advance(by: .seconds(1))
       _ = try await registry.poll(a)  // the session stays joined
     }
@@ -2472,7 +3656,7 @@ struct BridgeTests {
     let cleared = SessionID(rawValue: "22222222-0000-0000-0000-000000000003")
     try await post("/v1/join", JoinBody(sessionId: cleared, title: "Alpha", replaces: a))
     await audio.releaseOffer()
-    await opening.value
+    try await settle(opening)
     #expect(await voice.opens.last?.map(\.text) == ["[TYPED] Alpha: Fix the build."])
   }
 
@@ -2488,6 +3672,77 @@ struct BridgeTests {
         InitialItem(role: .user, text: "[TYPED] Alpha: Fix the build."),
         InitialItem(role: .user, text: "[CLAUDE] Alpha: The build is fixed."),
       ])
+  }
+
+  /// What the owner types opens nothing; Claude's answer to it opens the closed line about the
+  /// target, as a result does.
+  @Test func anAnswerToATypedTurnOpensTheLine() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    try await sync(a, "Fix the build.")
+    #expect(await voice.opens.isEmpty)
+    try await sync(a, kind: .answer, "The build is fixed.")
+    #expect(await eventually { await voice.opens.count == 1 })
+    #expect(await !audio.calls.contains("chime"))
+    #expect(await bridge.status.unheard == 1)
+  }
+
+  /// An image sent alone reaches the app as the owner's prompt with no words: it is kept as a
+  /// turn of theirs, so Claude's answer to it opens the line in a conversation with nothing else.
+  @Test func anAnswerToAnImageAloneOpensTheLine() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    try await sync(a, "")
+    #expect(await lines() == ["You: [TYPED] Alpha: \(AnswerShaper.typedAttachmentOnly)"])
+    try await sync(a, kind: .answer, "The screenshot shows a failed build.")
+    #expect(await eventually { await voice.opens.count == 1 })
+  }
+
+  /// On the open line about its session, Claude's answer to a typed turn is said at once, tagged
+  /// as a result, the tag the voice says.
+  @Test func anAnswerToATypedTurnIsSaidOnTheOpenLine() async throws {
+    await live()
+    await bridge.audioEvent(.speechEnded)
+    try await answerFirstRequest()  // the line awaits nothing of Alpha's now
+    try await sync(a, turn: "turn-2", "Fix the build.")
+    try await sync(a, turn: "turn-2", kind: .answer, "The build is fixed.")
+    #expect(
+      await eventually { await voice.spoken.last == "[RESULT] Alpha: The build is fixed." })
+  }
+
+  /// Claude's answer to a turn the owner typed nothing into (a peer's message, a background
+  /// report) stays context, even in the target.
+  @Test func anAnswerToATurnNobodyTypedStaysContext() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    try await sync(a, "Fix the build.")
+    try await sync(a, turn: "turn-2", kind: .start)
+    try await sync(a, turn: "turn-2", kind: .answer, "A peer session wrote; noted.")
+    #expect(await voice.opens.isEmpty)
+    #expect(await !audio.calls.contains("chime"))
+  }
+
+  /// An answer given at the keyboard to Claude's question is no prompt: the answer to a turn that
+  /// holds only that, such as another session's message, stays context.
+  @Test func anAnswerToATurnWithOnlyAKeyboardAnswerStaysContext() async throws {
+    try await join(a, "Alpha")
+    await bridge.perform(.start)
+    try await sync(a, turn: "turn-2", kind: .start)
+    try await sync(a, turn: "turn-2", prompt: false, "You answered at the keyboard: Yes")
+    try await sync(a, turn: "turn-2", kind: .answer, "The night work is lined up.")
+    #expect(await voice.opens.isEmpty)
+  }
+
+  /// Another session's answer to a typed turn stays context: it neither opens the line nor chimes.
+  @Test func anAnswerToATypedTurnOfAnotherSessionStaysContext() async throws {
+    try await join(a, "Alpha")
+    try await join(b, "Beta")
+    await bridge.perform(.start)
+    try await sync(b, "Fix Beta's build.")
+    try await sync(b, kind: .answer, "Beta's build is fixed.")
+    #expect(await voice.opens.isEmpty)
+    #expect(await !audio.calls.contains("chime"))
+    #expect(await bridge.status.unheard == 0)
   }
 
   @Test func aLiveLineGetsASyncedLineAtOnce() async throws {
@@ -2512,7 +3767,7 @@ struct BridgeTests {
     #expect(await eventually { await voices.waiting == 1 })
     try await test.sync(test.a, "Fix the build.")
     await voices.finishLaunch()
-    await opening.value
+    try await settle(opening)
     let second = try #require(await voices.made.last)
     #expect(await second.opens.last?.map(\.text) == ["[TYPED] Alpha: Fix the build."])
     #expect(await second.added.isEmpty)
@@ -2527,20 +3782,29 @@ struct BridgeTests {
     #expect(await eventually { await voice.openWaiting == 1 })
     try await sync(a, "Fix the build.")
     await voice.releaseOpen()
-    await opening.value
+    try await settle(opening)
     #expect(await voice.added == ["[TYPED] Alpha: Fix the build."])
     #expect(await voice.opens.last?.isEmpty == true)
   }
 
+  /// What the owner types is added to the line; Claude's answers to it are said.
   @Test func aSyncedLineIsRedactedClippedAndCodeFree() async throws {
     await live()
-    try await sync(a, "My password: hunter2\n```\nlet secret = 1\n```\nthanks")
+    await bridge.audioEvent(.speechEnded)
+    try await answerFirstRequest()
+    try await sync(a, turn: "turn-2", "My password: hunter2\n```\nlet secret = 1\n```\nthanks")
     try await sync(
-      a, kind: .answer,
+      a, turn: "turn-2", kind: .answer,
       "Done. key sk-abcdefghijklmnopqrst\n```\nlet code = 1\n```\n| a | b |\n"
         + String(repeating: "More detail here. ", count: 300))
-    try await sync(a, kind: .answer, "```\nlet only = 1\n```")
-    let added = await voice.added
+    try await sync(a, turn: "turn-2", kind: .answer, "```\nlet only = 1\n```")
+    let said = {
+      await voice.spoken.filter {
+        $0.hasPrefix("[RESULT] Alpha: ") && $0 != "[RESULT] Alpha: Done."
+      }
+    }
+    #expect(await eventually { await said().count == 2 })
+    let added = await voice.added + said()
     #expect(added.count == 3)
     for line in added {
       #expect(line.count <= AnswerShaper.maxCharacters && !line.contains("\n"))
@@ -2548,7 +3812,7 @@ struct BridgeTests {
       #expect(!line.contains("let ") && !line.contains("| a |"))
     }
     #expect(added[0].hasPrefix("[TYPED] Alpha: "))
-    #expect(added[1].hasPrefix("[CLAUDE] Alpha: Done."))
+    #expect(added[1].hasPrefix("[RESULT] Alpha: Done."))
     #expect(added[2].contains("code or a table only"))
   }
 
@@ -2656,6 +3920,145 @@ struct BridgeTests {
     #expect(try test.saved()[test.a].outOfSync == .paused)
   }
 
+  // A session's first summary, under the pause
+
+  /// The case that started this: an old chat, the pause on, and a call that knew nothing.
+  @Test func theFirstLineUnderThePauseAsksForContext() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == .context())
+  }
+
+  @Test func aPausedSessionWithNoSummaryAsksForContext() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    try await test.sync(test.a, "Private thing.")
+    #expect(try test.saved()[test.a].outOfSync == .paused)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == .context())
+  }
+
+  /// A mark outlasts the pause setting: the first summary goes over the mark on its own.
+  @Test func aPausedMarkWithThePauseOffAndNoSummaryAsksForContext() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    try await test.sync(test.a, "Private thing.")
+    test.setPause(false)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == .context())
+  }
+
+  @Test func withTheSettingOffTheFirstLineUnderThePauseAsksForNothing() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: false)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == nil)
+  }
+
+  @Test func withTheSettingOffAPausedSessionWithNoSummaryAsksForNothing() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: false)
+    try await test.join(test.a, "Alpha")
+    try await test.sync(test.a, "Private thing.")
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == nil)
+  }
+
+  /// The setting covers the first summary only: this one has a summary and typed under the pause.
+  @Test func aPausedSessionWithASummaryAsksForNothing() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    try await test.post("/v1/context", test.context())
+    try await test.sync(test.a, "Private thing.")
+    #expect(try test.saved()[test.a].outOfSync == .paused)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == nil)
+  }
+
+  /// A gap under the pause: there is a summary, so the first-call rule does not reach it.
+  @Test func aMissedSessionWithASummaryUnderThePauseAsksForNothing() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    try await test.post("/v1/context", test.context())
+    test.setPause(false)
+    try await test.join(test.a, "Alpha", missed: true)
+    test.setPause(true)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == nil)
+  }
+
+  /// After the first summary lands the pause governs what follows, as it did before.
+  @Test func afterTheFirstSummaryThePauseWorksAsBefore() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == .context())
+    try await test.post("/v1/context", test.context())
+    #expect(try test.saved()[test.a].outOfSync == nil)
+    await test.bridge.perform(.stop)
+    try await test.sync(test.a, "Private thing.")
+    #expect(try test.saved()[test.a].outOfSync == .paused)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == nil)
+    #expect(await !test.voice.added.contains { $0.contains("Private thing") })
+  }
+
+  /// Typed under the pause after the ask went out: that summary may carry it past the refusal.
+  @Test func aFirstSummaryOvertakenByPausedTypingIsIgnored() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == .context())
+    await test.bridge.perform(.stop)
+    try await test.sync(test.a, "Private thing.")
+    try await test.post("/v1/context", test.context())
+    #expect(try test.saved()[test.a].context == nil)
+    #expect(try test.saved()[test.a].outOfSync == .paused)
+  }
+
+  /// New conversation forgets the summary and keeps the mark; the setting asks over the mark.
+  @Test func newConversationWithAPausedMarkAsksForContext() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    try await test.post("/v1/context", test.context())
+    try await test.sync(test.a, "Private thing.")
+    await test.bridge.newConversation()
+    #expect(try test.saved()[test.a].outOfSync == .paused)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == .context())
+  }
+
+  @Test func aLineForANewTargetUnderThePauseAsksThatTarget() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    try await test.join(test.a, "Alpha")
+    try await test.post("/v1/context", test.context())
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == nil)
+    try await test.join(test.b, "Beta")
+    await test.bridge.setTarget(test.b)
+    #expect(await eventually { await test.bridge.status.call == .listening })
+    await test.bridge.audioEvent(.speechStarted)
+    #expect(try await test.registry.poll(test.b) == .context())
+  }
+
+  /// A first ask that brought nothing is asked again by the next line.
+  @Test func aReopenedLineWithStillNoSummaryAsksAgain() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == .context())
+    test.voice.emit(.closed(.other("The voice session closed (example).")))
+    #expect(await eventually { await test.bridge.status.call == .listening })
+    await test.bridge.audioEvent(.speechStarted)
+    #expect(try await test.registry.poll(test.a) == .context())
+  }
+
+  @Test func aReopenedLineAfterTheFirstSummaryAsksForNothing() async throws {
+    let test = try BridgeTests(pausesSync: true, loadsContextOnFirstCall: true)
+    await test.live()
+    #expect(try await test.registry.poll(test.a) == .context())
+    try await test.post("/v1/context", test.context())
+    test.voice.emit(.closed(.other("The voice session closed (example).")))
+    #expect(await eventually { await test.bridge.status.call == .listening })
+    await test.bridge.audioEvent(.speechStarted)
+    #expect(try await test.registry.poll(test.a) == nil)
+  }
+
   @Test func aRemovedSessionsLineIsRefused() async throws {
     try await join(a, "Alpha")
     await bridge.remove(a)
@@ -2755,7 +4158,7 @@ struct BridgeTests {
     #expect(await bridge.status.call == .listening)
     #expect(await voice.opens.isEmpty)
     await bridge.audioEvent(.speechStarted)  // the line opens with Alpha, the target
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     #expect(try await eventually { try await registry.poll(a) == .request(request(1)) })
     #expect(try await registry.poll(b) == nil)
     await bridge.setTarget(b)
@@ -2779,7 +4182,7 @@ struct BridgeTests {
     await bridge.setTarget(b)
     await bridge.audioEvent(.speechStarted)
     #expect(await voice.opens.last?.map(\.text).contains("[ASKING] Beta: Which name?") == true)
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     let reply = Work.reply(request(1), forRequest: request(1).id)
     #expect(try await eventually { try await registry.poll(b) == reply })
   }
@@ -2838,7 +4241,7 @@ struct BridgeTests {
       "/v1/activity",
       ActivityBody(
         sessionId: a, state: .approval, question: "Which name?", turn: TurnRef(id: "turn-1")))
-    voice.emit(.handoff(request(1)))
+    voice.ask(request(1))
     let reply = Work.reply(request(1), forRequest: request(1).id)
     #expect(try await eventually { try await registry.poll(a) == reply })
     let answered = try await post(
@@ -2886,7 +4289,7 @@ struct BridgeTests {
     try await sync(a, "Rename the folder.")
     await bridge.audioEvent(.lineError(code: "usage_check_failed", message: "No."))
     await voice.releaseOpen()
-    await opening.value
+    try await settle(opening)
     #expect(await bridge.status.call == .off)
     await live()
     #expect(await seeded("[TYPED] Alpha: Rename the folder.") == 1)
@@ -2962,7 +4365,7 @@ struct BridgeTests {
     await test.live()
     #expect(await test.voice.added.isEmpty)
     _ = try await test.registry.poll(a)  // the first line's ask for a summary
-    test.voice.emit(.handoff(request(2)))
+    test.voice.ask(request(2))
     #expect(try await eventually { try await test.registry.poll(b) == .request(request(2)) })
     #expect(try await test.registry.poll(a) == nil)
   }
@@ -3000,7 +4403,7 @@ struct BridgeTests {
     #expect(await eventually { await test.bridge.status.call == .listening })
     await test.bridge.audioEvent(.speechStarted)
     #expect(await eventually { await test.bridge.status.call == .live })
-    await voices.made.last?.emit(.handoff(request(2)))
+    await voices.made.last?.ask(request(2))
     #expect(try await eventually { try await test.registry.poll(b) == .request(request(2)) })
   }
 
@@ -3020,8 +4423,8 @@ struct BridgeTests {
     #expect(await eventually { await test.bridge.status.call == .listening })
     await test.bridge.audioEvent(.speechStarted)
     #expect(await eventually { await test.bridge.status.call == .live })
-    await voices.made.last?.emit(.handoff(request(2)))
-    #expect(try await eventually { try await test.registry.poll(b) == .request(request(2)) })
+    await voices.made.last?.ask(request(2))
+    #expect(try await eventually { try await test.polls(request(2), at: b) })
   }
 
   /// The band's Start posts a target: of the same session it changes nothing, so a pause at the
@@ -3035,7 +4438,7 @@ struct BridgeTests {
     try await post("/v1/target", TargetBody(sessionId: a))
     await live()
     #expect(await voice.added == ["[ASKING] Beta: Which?"])
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     let reply = Work.reply(request(2), forRequest: request(2).id)
     #expect(try await eventually { try await registry.poll(b) == reply })
   }
@@ -3051,7 +4454,7 @@ struct BridgeTests {
     await bridge.setTarget(b)
     await live()
     #expect(await voice.added == ["[ASKING] Beta: Which?"])
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     let reply = Work.reply(request(2), forRequest: request(2).id)
     #expect(try await eventually { try await registry.poll(b) == reply })
   }
@@ -3081,7 +4484,7 @@ struct BridgeTests {
     try await answer(request(1), from: b, .question, "Which branch?")
     try await post("/v1/leave", LeaveBody(sessionId: b))
     try await join(b, "Beta")
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
   }
 
@@ -3101,7 +4504,7 @@ struct BridgeTests {
       ActivityBody(
         sessionId: b, state: .approval, question: "Which name?", turn: TurnRef(id: "turn-1")))
     try await post("/v1/activity", ActivityBody(sessionId: b, state: .working))
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     let reply = Work.reply(request(2), forRequest: request(1).id)
     #expect(try await eventually { try await registry.poll(a) == reply })
   }
@@ -3119,7 +4522,7 @@ struct BridgeTests {
     #expect(await bridge.status.unheard == 0)
     #expect(try saved()[b].lines.contains { $0.text.hasPrefix("[ASKING] Beta:") })
     await live()
-    voice.emit(.handoff(request(2)))
+    voice.ask(request(2))
     #expect(try await eventually { try await registry.poll(a) == .request(request(2)) })
     #expect(try await registry.poll(b) == nil)
   }
@@ -3301,5 +4704,135 @@ struct BridgeTests {
     #expect(lines.count == 2)
     #expect(lines.first?.hasPrefix("Weekly window resets ") == true)
     #expect(lines.last?.hasPrefix("Read at ") == true)
+  }
+
+  // MARK: Checking a custom summary model
+
+  /// Polls `session` until it is handed a model check, and returns the check's id.
+  func checkHanded(to session: SessionID) async throws -> String {
+    for _ in 0..<200 {
+      if case .checkModel(let id, _) = try await registry.poll(session) { return id }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    throw StillRunning(limit: .seconds(2))
+  }
+
+  /// Starts Settings' check of `claude-x-1`. Settle the task: it fails the test unless the check
+  /// ends with `expected`, and a check that never ends fails it within `settle`'s bound.
+  func check(endsWith expected: ModelCheckResult) -> Task<Void, Never> {
+    Task { #expect(await bridge.checkModel("claude-x-1") == expected) }
+  }
+
+  func checkResult(
+    from session: SessionID, _ id: String, ok: Bool = false,
+    _ reason: SummaryFailure.Reason? = .modelRefused, _ kind: String? = nil
+  ) async throws {
+    try await post(
+      "/v1/model-check",
+      ModelCheckBody(
+        sessionId: session, id: id, ok: ok, reason: ok ? nil : reason, error: kind))
+  }
+
+  @Test func noSessionThatCanCheck() async throws {
+    try await join(a, "Alpha")
+    #expect(await bridge.checkModel("claude-x-1") == .noSession)
+    #expect(try await registry.poll(a) == nil)
+  }
+
+  @Test func theTargetChecksFirst() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    try await join(b, "Beta", writesSummaries: true)
+    let checking = check(endsWith: .works)
+    let id = try await checkHanded(to: a)
+    #expect(try await registry.poll(b) == nil)
+    try await checkResult(from: a, id, ok: true)
+    try await settle(checking)
+  }
+
+  /// A target on an older mod cannot check: the session that joined last and can, does.
+  @Test func elseTheNewestSessionThatCanChecks() async throws {
+    let c = SessionID(rawValue: "22222222-0000-0000-0000-000000000003")
+    try await join(a, "Alpha")
+    try await join(b, "Beta", writesSummaries: true)
+    try await join(c, "Gamma", writesSummaries: true)
+    let checking = check(endsWith: .works)
+    let id = try await checkHanded(to: c)
+    #expect(try await registry.poll(b) == nil)
+    try await checkResult(from: c, id, ok: true)
+    try await settle(checking)
+  }
+
+  @Test func aResultFromAnotherSessionIsIgnored() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    try await join(b, "Beta", writesSummaries: true)
+    let checking = check(endsWith: .refused(.modelRefused, kind: nil))
+    let id = try await checkHanded(to: a)
+    try await checkResult(from: b, id, ok: true)
+    try await checkResult(from: a, "another check", ok: true)
+    try await checkResult(from: a, id)
+    try await settle(checking)
+  }
+
+  @Test func noAnswerIn20Seconds() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    let asked = time.now
+    let checking = check(endsWith: .noAnswer)
+    _ = try await checkHanded(to: a)
+    #expect(await eventually { time.deadlines.contains(asked + 20) })
+    time.advance(by: .seconds(20))
+    try await settle(checking)
+  }
+
+  /// A check that ended before its session polled is taken back: that poll is not handed it.
+  @Test func aCheckThatEndedIsNotHandedOver() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    let asked = time.now
+    let checking = check(endsWith: .noAnswer)
+    #expect(await eventually { time.deadlines.contains(asked + 20) })
+    for _ in 0..<5 {  // a join, unlike a poll, keeps the session without taking its work
+      try await join(a, "Alpha", writesSummaries: true)
+      time.advance(by: .seconds(4))
+    }
+    try await settle(checking)
+    #expect(try await registry.poll(a) == nil)
+  }
+
+  /// The mod's own limit (`wire/summary-budget.json`) ends first, so its answer is not lost to ours.
+  @Test func theAppWaitsLongerThanTheModsCheck() async throws {
+    let file = WireTests.fixtures.appending(path: "../summary-budget.json")
+    let budget = try JSONDecoder().decode([String: Double].self, from: Data(contentsOf: file))
+    let modLimit = try #require(budget["modelCheckMs"]) / 1000
+    try await join(a, "Alpha", writesSummaries: true)
+    let asked = time.now
+    let armed = time.deadlines.count
+    let checking = check(endsWith: .noAnswer)
+    _ = try await checkHanded(to: a)
+    #expect(await eventually { time.deadlines.count > armed })
+    let deadline = try #require(time.deadlines.last)
+    #expect(deadline > asked + modLimit)
+    time.advance(by: .seconds(deadline.timeIntervalSince(asked)))
+    try await settle(checking)
+  }
+
+  /// `/clear` before the session polls: the new id is handed the check, and its result counts.
+  @Test func aCheckFollowsTheSessionsNewID() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    let asked = time.now
+    let checking = check(endsWith: .works)
+    #expect(await eventually { time.deadlines.contains(asked + 20) })
+    let cleared = SessionID(rawValue: "22222222-0000-0000-0000-000000000003")
+    try await post(
+      "/v1/join",
+      JoinBody(sessionId: cleared, title: "Alpha", replaces: a, writesSummaries: true))
+    try await checkResult(from: cleared, try await checkHanded(to: cleared), ok: true)
+    try await settle(checking)
+  }
+
+  @Test func theSessionLeavingGivesNoAnswer() async throws {
+    try await join(a, "Alpha", writesSummaries: true)
+    let checking = check(endsWith: .noAnswer)
+    _ = try await checkHanded(to: a)
+    try await post("/v1/leave", LeaveBody(sessionId: a))
+    try await settle(checking)
   }
 }

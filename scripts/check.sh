@@ -11,13 +11,22 @@ sh scripts/tests/uninstall.test.sh
 sh scripts/tests/build-args.test.sh
 # The marketplace pins the mod to the app's release tag; a release binary has no test-only switch.
 sh scripts/tests/release-guards.test.sh
+# --package with an identity signs the app and the image as notarization needs (a throwaway one).
+# A cold release build and Apple's timestamp server: about 45 s, skipped offline outside CI.
+sh scripts/tests/package.test.sh
+# notarize.sh staples only what Apple accepted, and contacts nothing without its credentials.
+sh scripts/tests/notarize.test.sh
 # Every copy of the lowest Claude Code the README promises agrees with its Requirements line.
 sh scripts/tests/claude-code-floor.test.sh
+# CI skips its long check only for a change that is documents alone.
+sh scripts/tests/ci-documents-only.test.sh
 # The audio page's pure modules (voice detection, pre-roll and catch-up).
 node --test 'app/Tests/AudioJSTests/*.test.mjs'
 
-# The mod's pure modules and their unit tests: TypeScript and @types/node, its dev dependencies.
-[ -d plugin/node_modules/@types/node ] || npm --prefix plugin ci --no-audit --no-fund
+# The mod's pure modules and their unit tests, with its dev dependencies (plugin/package.json),
+# installed again whenever the lockfile is newer than the last install.
+[ plugin/node_modules/.package-lock.json -nt plugin/package-lock.json ] ||
+  npm --prefix plugin ci --no-audit --no-fund
 npm --prefix plugin run typecheck:pure
 npm --prefix plugin run test:unit
 # The mod and the app ship as one release under one version.

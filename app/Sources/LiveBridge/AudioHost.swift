@@ -28,6 +28,12 @@ final class AudioHost: NSObject, AudioSide {
   private var waiting: [CheckedContinuation<Void, Never>] = []
   private let chimeSound = bundledSound("chime")
   private let handoffSound = bundledSound("handoff")
+  private let callStats: CallStatsRecorder
+  /// Debug mode: the page reads the call's statistics while it is on, applied again each time
+  /// the page loads.
+  var recordsCallStats = false {
+    didSet { callStats.set(on: recordsCallStats) }
+  }
 
   /// A debug build's `DebugFlags` replace the microphone with WAV files and record the call.
   override init() {
@@ -42,6 +48,7 @@ final class AudioHost: NSObject, AudioSide {
     config.mediaTypesRequiringUserActionForPlayback = []
     config.setURLSchemeHandler(PageFiles(fakeMic: fakeMic), forURLScheme: AudioPage.scheme)
     webView = WKWebView(frame: .zero, configuration: config)
+    callStats = CallStatsRecorder(page: webView)
     super.init()
     config.userContentController.add(self, name: "bridge")
     #if DEBUG
@@ -108,7 +115,10 @@ final class AudioHost: NSObject, AudioSide {
     #endif
   }
 
-  func stopListening() async { _ = try? await call("LB.stop()") }
+  func stopListening() async {
+    _ = try? await call("LB.stop()")
+    callStats.endCall()
+  }
 
   /// Fails closed: a page that cannot confirm the release ends the call, whose `LB.stop`
   /// releases the microphone, rather than showing Muted over an open microphone.
@@ -246,8 +256,11 @@ extension AudioHost: WKNavigationDelegate, WKUIDelegate {
       ? .allow : .cancel
   }
 
+  /// A load, a reload after WebKit ended the page's process included, starts with the reading
+  /// off: it follows debug mode again.
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     settle(navigation, loaded: true)
+    callStats.set(on: recordsCallStats)
   }
 
   func webView(

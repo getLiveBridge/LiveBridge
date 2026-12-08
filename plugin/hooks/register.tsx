@@ -5,23 +5,23 @@ import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
 
 import type { Band } from '../types'
 import { bandStatus, drawBand, JOINING } from './band.tsx'
-import { summarize } from './context.ts'
+import { checkModel, summarize } from './context.ts'
 import { BridgeLink, REMOVED } from './link.ts'
 import { askedText, keyboardAnswer, PLUGIN_NAME, spokenReply, voicePrompt } from './prompt.ts'
+import { SummarySends } from './summaries.ts'
+import type { SendPort } from './summaries.ts'
 import { fallbackTitle, recordIndex, titleFromRegistry } from './title.ts'
 import { ANSWER_LIMIT, clip, originOf, TurnTracker } from './turns.ts'
 import type { SyncLine, TurnOrigin, TurnSnapshot } from './turns.ts'
-import { socketPath } from './wire.ts'
-import type { ActivityBody, AnswerStatus, LimitWindowBody, TurnRef, VoiceRequest, Work } from './wire.ts'
+import { CONTEXT_TIMEOUT_MS, socketPath } from './wire.ts'
+import type {
+  ActivityBody, AnswerStatus, ContextBody, LimitWindowBody, TurnRef, VoiceRequest, Work,
+} from './wire.ts'
 
 const OFFLINE_AFTER_MS = 10_000
 /** How often a poll looks through the whole registry while this session's record is not found. */
 const RESCAN_MS = 10_000
 const OPEN_APP = 'Open LiveBridge from the menu bar.'
-/** How long a summary may take before the band stops saying it is loading. */
-const CONTEXT_TIMEOUT_MS = 60_000
-/** How long the band says "Context sent". */
-const SENT_NOTE_MS = 3_000
 /** How long the polled band may go undrawn before every surface is asked for it again. */
 const UNDRAWN_MS = 3_000
 /** How long a hook waits for its posts to the app before it lets the engine go on. */
@@ -51,7 +51,7 @@ let tracker = new TurnTracker()
  * The `prompt.submit` that will start the next turn: its origin, and what was typed, as a slash
  * command's `turn.start` holds its expansion.
  */
-let lastSubmit: { origin: TurnOrigin; text: string } | null = null
+let lastSubmit: { origin: TurnOrigin; text: string; isAttached: boolean } | null = null
 /** When a surface last asked for the band while this session was joined. */
 let drawnAt = 0
 /** Answers the question Claude asked in the running turn with the owner's spoken reply, while it is open. */
@@ -62,25 +62,28 @@ let note: string | null = null
 /** The registry file holding this session's record, once found: each poll reads it alone. */
 let recordFile: string | null = null
 let lastScan = -Infinity
-/**
- * The last summary the model wrote, while nothing has happened since: until any main turn
- * completes, a gap, or `/clear`. Sending it again costs no model call. Kept in memory only, as the
- * transcript it summarises is the session's own.
- */
-let summary: string | null = null
-/** Counts what ends a summary's use, so a summary written across one is not kept as current. */
-let turnsDone = 0
-/** The summary on its way, which a second ask joins instead of asking the model again. */
-let sending: Promise<ContextOutcome> | null = null
+/** The summaries the app asks for, and what ends their use. */
+const sends = new SummarySends()
 /** The hooks' posts to the app, in the order the hooks ran. */
 let posts: Promise<unknown> = Promise.resolve()
-/** Counts sends; one that timed out or that a gap crossed is over, and what it wrote later is dropped. */
-let sendCount = 0
-
-type ContextOutcome = 'sent' | 'empty' | 'failed'
-
 const setBand = ($: EngineInterface, change: Partial<Band> | null) =>
   update($, band, now => (change === null ? null : { isOffline: false, ...now, ...change }))
+
+/** The band as it draws: `minutesToday`, which grows while a line is open, is only `/live`'s text. */
+const drawn = (state: Band | null) => JSON.stringify(state, (key, value: unknown) => (key === 'minutesToday' ? undefined : value))
+
+/**
+ * Writes the band; with `isFast`, only when that changes what it draws, since every write redraws
+ * each surface that shows it. The once-a-second write stays, which keeps `/live`'s minutes and
+ * tells a surface that dropped the band from one that draws it (`UNDRAWN_MS`).
+ */
+async function writeBand($: EngineInterface, change: (now: Band | null) => Band | null, isFast: boolean): Promise<void> {
+  if (isFast) {
+    const now = await read($, band)
+    if (drawn(change(now)) === drawn(now)) return
+  }
+  await update($, band, change)
+}
 
 /**
  * Keeps the tracker and the gap for a reload. A store that fails costs nothing else: what goes to
@@ -94,14 +97,10 @@ async function save($: EngineInterface): Promise<void> {
   await $.store.set(key, { ...tracker.snapshot(), hasGap: link?.hasGap, sessionTurns }).catch(() => {})
 }
 
-/**
- * A turn did not reach the app, which the next join says. No summary from before it covers it: the
- * one kept goes, and the one being written is dropped, as nothing could date it once posted.
- */
+/** A turn did not reach the app, which the next join says. No summary from before it covers it. */
 function noteGap(): void {
   link?.noteGap()
-  staleSummary()
-  if (sending !== null) sendCount += 1
+  sends.end('gap')
 }
 
 /** Posts a line of a turn, cut to `ANSWER_LIMIT`; one the app did not take is a gap, which the next join says. */
@@ -206,11 +205,13 @@ async function turnOn($: EngineInterface, byOwner: boolean): Promise<boolean> {
   // The app got no turn from before the owner's join; a reload's gap is in its snapshot.
   if (byOwner && (await hasTurns($))) noteGap()
   // Only the owner's own join brings back a session they removed.
-  const isJoined = (await link?.join({ sessionId, title, modVersion, syncs: true, ...(byOwner && { owner: true }) })) === true
+  const isJoined = (await link?.join({
+    sessionId, title, modVersion, syncs: true, writesSummaries: true, ...(byOwner && { owner: true }),
+  })) === true
   await save($)
   await setBand($, {})
   redrawBand($)
-  link?.start(() => tick($))
+  link?.start(isFast => tick($, isFast))
   return isJoined
 }
 
@@ -236,7 +237,7 @@ async function turnOff($: EngineInterface): Promise<void> {
 /**
  * Joins again when its title changed, or when /clear gave the session a new id: that join
  * replaces the old id, so the app keeps the target and the request in flight. `isPoll`: the
- * one-second poll, which looks for the title as cheaply as `readTitle` allows.
+ * once-a-second poll, which looks for the title as cheaply as `readTitle` allows.
  */
 async function follow($: EngineInterface, isPoll: boolean): Promise<void> {
   const joined = link?.session
@@ -246,7 +247,7 @@ async function follow($: EngineInterface, isPoll: boolean): Promise<void> {
   const title = (await readTitle($, sessionId, isPoll && !isNewId)) ?? joined.title
   if (!isNewId && title === joined.title) return
   if (isNewId) {
-    staleSummary()  // /clear: a new transcript
+    sends.end('clear')  // a new transcript
     await $.store.delete(joinedKey(joined.sessionId)).catch(() => {})  // the join matters more
   }
   await link.rejoin({ ...joined, sessionId, title, ...(isNewId && { replaces: joined.sessionId }) })
@@ -254,11 +255,12 @@ async function follow($: EngineInterface, isPoll: boolean): Promise<void> {
 }
 
 /**
- * One poll: status into the band, a voice request queued as a prompt, a context request
- * answered. It polls before it follows the title: any join clears the app's removal mark, so
- * only a session the app still holds may join again.
+ * One poll: status into the band, a voice request queued as a prompt, a context request answered
+ * or a model check run. It polls before it follows the title: any join clears the app's removal mark, so
+ * only a session the app still holds may join again. `isFast`: one of the target's polls between
+ * the once-a-second ones, which neither follows the title nor rewrites an unchanged band.
  */
-async function tick($: EngineInterface): Promise<void> {
+async function tick($: EngineInterface, isFast: boolean): Promise<void> {
   if (!link?.session) return  // it left, or was removed, while this poll waited its turn
   const hadGap = link.hasGap
   const asked = answerQuestion  // a reply this poll brings can only be to a question open now
@@ -271,21 +273,22 @@ async function tick($: EngineInterface): Promise<void> {
       offlineSince = now
       if (!(await link?.ensureApp())) await setBand($, { problem: OPEN_APP })
     }
-    await setBand($, { isOffline: now - offlineSince >= OFFLINE_AFTER_MS })
+    const isOffline = now - offlineSince >= OFFLINE_AFTER_MS
+    await writeBand($, shown => ({ ...shown, isOffline }), isFast)
     return
   }
   offlineSince = null
-  await follow($, true)
+  if (!isFast) await follow($, true)
   const self = link?.session?.sessionId ?? ''
   if (reply.work?.kind === 'request') note = null
-  await update($, band, now => ({
+  await writeBand($, now => ({
     isOffline: false, status: bandStatus(reply.status, self),
     ...(note && { problem: note }), ...(now?.context && { context: now.context }),
-  }))
-  // That write redraws each surface that shows the band; one that asked for none for a while
-  // lost it, and is asked again.
+  }), isFast)
+  // The once-a-second write redraws each surface that shows the band; one that asked for none
+  // for a while lost it, and is asked again.
   const at = await $.clock.now()
-  if (at - drawnAt >= UNDRAWN_MS) {
+  if (!isFast && at - drawnAt >= UNDRAWN_MS) {
     drawnAt = at
     redrawBand($)
   }
@@ -302,8 +305,17 @@ async function tick($: EngineInterface): Promise<void> {
       await link?.answer({ id: work.id, status: 'failed', text: '', reason: ANSWERED_HERE })
     }
   } else if (work?.kind === 'context') {
-    void contextAsked($)
+    const { kind: _, ...ask } = work
+    void sends.ask(ask, sendPort($))
+  } else if (work?.kind === 'checkModel') {
+    void modelChecked($, work.id, work.model)
   }
+}
+
+/** Runs the app's check of a model, without holding the poll, and posts what came of it. */
+async function modelChecked($: EngineInterface, id: string, model: string): Promise<void> {
+  const failure = await checkModel($, model)
+  await link?.modelCheck({ id, ok: failure === null, ...failure })
 }
 
 /**
@@ -357,11 +369,6 @@ async function refused($: EngineInterface, id: string): Promise<void> {
   await link?.answer({ id, status: 'failed', text: '', reason: 'Claude Code did not take the prompt' })
 }
 
-function staleSummary(): void {
-  turnsDone += 1
-  summary = null
-}
-
 /** The band's note on the summary; undefined takes it down. */
 function showContext($: EngineInterface, context: Band['context']) {
   return update($, band, now => {
@@ -381,43 +388,27 @@ async function hasTurns($: EngineInterface): Promise<boolean> {
   return ((await turnCount($)) ?? 1) > 0  // not known: the model says when there is nothing
 }
 
-async function deliverContext($: EngineInterface): Promise<ContextOutcome> {
-  if (!(await hasTurns($))) return 'empty'
-  const send = ++sendCount
-  await showContext($, 'loading')
-  let timer: { cancel(): void } | undefined
-  const late = new Promise<'failed'>(resolve => { timer = $.clock.after(CONTEXT_TIMEOUT_MS, () => resolve('failed')) })
-  const outcome = await Promise.race([writeAndPost($, send), late])
-  timer?.cancel()
-  if (outcome !== 'sent') sendCount += 1  // a summary this send writes after its time is dropped
-  await showContext($, outcome === 'sent' ? 'sent' : undefined)
-  if (outcome === 'sent') {
-    $.clock.after(SENT_NOTE_MS, () => void (send === sendCount && showContext($, undefined)))
-  }
-  return outcome
-}
-
-async function writeAndPost($: EngineInterface, send: number): Promise<ContextOutcome> {
-  try {
-    const turns = turnsDone
-    const text = summary ?? (await summarize($))
-    if (send !== sendCount) return 'failed'
-    if (text === '') return 'empty'
-    if (turns === turnsDone) summary = text
-    return (await link?.context(text)) === true ? 'sent' : 'failed'
-  } catch {
-    return 'failed'
+/** What a summary send needs of the engine and the link. */
+function sendPort($: EngineInterface): SendPort {
+  return {
+    hasTurns: () => hasTurns($),
+    // The models share the minute: each call's own time limit is what is left of it.
+    write: async (ask, isCrossed) =>
+      summarize($, ask, (await $.clock.now()) + CONTEXT_TIMEOUT_MS, isCrossed),
+    post: body => postContext($, body),
+    note: context => showContext($, context),
+    after: (ms, fn) => $.clock.after(ms, fn),
+    // A send that outlived the join (the owner left meanwhile) is no failure worth a line.
+    failed: () => void (link?.session && $.ui.log(NO_SUMMARY)),
   }
 }
 
-/**
- * Sends the summary the app asked for, which has no reply line of its own, and never rejects. While
- * one is on its way a second ask joins it.
- */
-async function contextAsked($: EngineInterface): Promise<void> {
-  sending ??= deliverContext($).finally(() => { sending = null })
-  // A send that outlived the join (the owner left meanwhile) is no failure worth a line.
-  if ((await sending) === 'failed' && link?.session) $.ui.log(NO_SUMMARY)
+/** Posts a summary (`BridgeLink.context`); a gap its join said is saved, so a reload does not say it again. */
+async function postContext($: EngineInterface, body: Omit<ContextBody, 'sessionId'>): Promise<boolean> {
+  const hadGap = link?.hasGap
+  const isTaken = (await link?.context(body)) === true
+  if (hadGap && !link?.hasGap) await save($)
+  return isTaken
 }
 
 async function statusText($: EngineInterface): Promise<string> {
@@ -576,7 +567,7 @@ export const register: Register = on => {
   // The hooks at sites that can refuse only observe: one that fails lets the event go on.
   on('prompt.submit', async ($, e, next) => {
     const origin = originOf(e.origin, PLUGIN_NAME, e.isMeta)
-    if (e.turnId === undefined) lastSubmit = { origin, text: e.text }
+    if (e.turnId === undefined) lastSubmit = { origin, text: e.text, isAttached: (e.attachments?.length ?? 0) > 0 }
     const entered = await next(e)
     if (e.turnId === undefined && entered.drop !== undefined) lastSubmit = null
     // Whether it folds in or gets a turn of its own, it goes to the app now, under the running turn.
@@ -599,7 +590,7 @@ export const register: Register = on => {
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
-      const { lines, isLost } = tracker.turnStarted(e.turnId, e.text, lastSubmit?.origin ?? null, await $.clock.now(), lastSubmit?.text)
+      const { lines, isLost } = tracker.turnStarted(e.turnId, e.text, lastSubmit?.origin ?? null, await $.clock.now(), lastSubmit?.text, lastSubmit?.isAttached)
       if (isLost) noteGap()
       lastSubmit = null
       const turn = tracker.current
@@ -638,7 +629,7 @@ export const register: Register = on => {
       const turn = tracker.current
       const { post, sync, isLost } = tracker.turnCompleted(e.turnId, e.answer, e.reason)
       if (isLost) noteGap()
-      staleSummary()
+      sends.end('turn')
       await save($)
       await inOrder($, async () => {
         if (sync) await postSync($, sync)
