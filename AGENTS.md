@@ -56,7 +56,7 @@ the status section at most 50 lines); detail lives in the documents it links to.
 
 ## Current status
 
-- 0.6.8 is the latest release. Its open items are the README's
+- 1.0.0 is the latest release. Its open items are the README's
   [known limitations](README.md#known-limitations).
 <!-- stayfixed:harness:begin -->
 ## stayfixed

@@ -6,8 +6,10 @@ prose above the trail marker.
 
 ## Now
 
-0.6.8 is out: the voice can no longer answer for you. See the
-[changelog](../CHANGELOG.md) for the release history. A short demo recording is next.
+1.0.0 is out: an install skill lets a coding agent on your Mac install the app, codex and the
+mod, LiveBridge is tested with Claude Code 2.1.341 and codex 0.177.1, and a weekly check runs the
+latest codex release against what LiveBridge needs of it. See the
+[changelog](../CHANGELOG.md) for the release history.
 
 ## Next
 
