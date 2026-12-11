@@ -18,7 +18,7 @@ cd "$tmp"
 git init -q
 git config user.email test@example.com
 git config user.name Example
-mkdir -p app plugin/skills docs site/assets .github/workflows .github/ISSUE_TEMPLATE scripts
+mkdir -p app plugin/skills docs/i18n site/assets .github/workflows .github/ISSUE_TEMPLATE scripts
 echo 'let a = 1' >app/a.swift
 echo 'skill' >plugin/skills/a.md
 echo 'doc' >docs/a.md
@@ -27,6 +27,7 @@ echo 'scratch' >scripts/a.sh
 echo 'on: push' >.github/workflows/a.yml
 printf -- '- Claude Code 2.1.301 or later\nProse\n' >README.md
 printf '<p>Claude Code 2.1.301</p>\n<p>Prose</p>\n' >site/index.html
+printf -- '- Claude Code 2.1.301 or later\nProse\n' >docs/i18n/README.ru.md
 git add -A
 git commit -qm base
 
@@ -43,8 +44,10 @@ echo more >>docs/a.md
 expect 'a file under docs' yes
 echo new >CHANGELOG.md
 expect 'a Markdown file at the root' yes
-mkdir -p docs/i18n && echo text >docs/i18n/README.ru.md
+echo text >docs/i18n/guide.ru.md
 expect 'a translation' yes
+sed -i.bak 's/Prose/Better prose/' docs/i18n/README.ru.md && rm docs/i18n/README.ru.md.bak
+expect 'prose in a translated README' yes
 echo text >LICENSE
 expect 'the license' yes
 echo 'a{}' >>site/style.css
@@ -64,6 +67,8 @@ sed -i.bak 's/2.1.301/2.1.302/' README.md && rm README.md.bak
 expect 'the Claude Code floor in the README' no
 sed -i.bak 's/2.1.301/2.1.302/' site/index.html && rm site/index.html.bak
 expect 'the Claude Code floor on the site' no
+sed -i.bak 's/2.1.301/2.1.302/' docs/i18n/README.ru.md && rm docs/i18n/README.ru.md.bak
+expect 'the Claude Code floor in a translated README' no
 sed -i.bak '/Claude Code/d' README.md && rm README.md.bak
 expect 'the floor line removed' no
 echo '- Claude Code 2.1.400 or later' >>README.md

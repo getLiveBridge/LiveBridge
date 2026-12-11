@@ -3,7 +3,8 @@
 # nothing to fail on; exits 1 otherwise, and on any error. Only the listed places count: Markdown
 # elsewhere in the tree can be read by a test or shipped with the mod. An empty change, a file moved
 # out of the code, another README at the root and a change to the Claude Code version the check
-# reads from README.md or the site (scripts/tests/claude-code-floor.test.sh) all run the check.
+# reads from a README, a translated one included, or the site (scripts/tests/claude-code-floor.test.sh)
+# all run the check.
 set -eu
 
 files=$(git diff --no-renames --name-only "$1" "$2")
@@ -19,7 +20,7 @@ done; then
   exit 1
 fi
 
-floor=$(git diff --text "$1" "$2" -- README.md site/index.html)
+floor=$(git diff --text "$1" "$2" -- README.md 'docs/i18n/README.*.md' site/index.html)
 if printf '%s\n' "$floor" | grep -Eq '^[-+].*Claude Code [0-9]+\.[0-9]+\.[0-9]+'; then
   exit 1
 fi
