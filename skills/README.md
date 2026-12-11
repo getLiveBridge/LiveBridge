@@ -26,8 +26,8 @@ count against that plan's Codex usage. Claude's work counts against your Claude 
 
 ## Every command it runs
 
-The skill has your agent run each command on its own, so that your agent's permission settings
-apply to each one. It reads before it installs, and skips an install when the check before it
+The skill tells your agent to run each command on its own, so that your agent's permission
+settings apply to each one. It reads before it installs, and skips an install when the check before it
 shows the item is already there:
 
 ```sh
@@ -51,10 +51,16 @@ pgrep -x LiveBridge
 
 ## What it leaves to you
 
-The skill never answers a permission prompt, never writes your settings, never passes `--yes`,
-never uses `sudo`, and never reads a token. You sign in to codex yourself (`codex login`, in your
-own Terminal) if you have not, answer macOS's dialogs (opening the app, the microphone, the local
-network), and type `/live` in the session you want to talk to.
+The skill tells your agent not to answer permission prompts, not to edit your settings by hand,
+not to pass `--yes`, not to use `sudo` and not to read tokens. Those are instructions to a language
+model, not controls: what can stop a command is your agent's own permission check, and a mode
+that runs commands without asking stops none. Two of the commands change your Claude Code
+settings themselves: `claude plugin marketplace add` and `claude plugin install` record the
+marketplace and the enabled mod in your user settings.
+
+You sign in to codex yourself (`codex login`, in your own Terminal) if you have not, answer
+macOS's dialogs (opening the app, the microphone, the local network), and type `/live` in the
+session you want to talk to.
 
 The LiveBridge README is the source of truth for requirements, install, privacy and known
 limitations: <https://github.com/getLiveBridge/LiveBridge#readme>. MIT license.

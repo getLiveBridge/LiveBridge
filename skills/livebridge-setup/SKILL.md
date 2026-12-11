@@ -1,6 +1,6 @@
 ---
 name: livebridge-setup
-description: Install and set up LiveBridge, a free, open-source macOS menu bar app for talking to an open Claude Code session by voice, through GPT-Live on the user's own ChatGPT plan via the codex CLI. Use when the user wants to install, set up or check LiveBridge, or wants to talk to Claude Code by voice, hold a spoken conversation with a coding session, or use a voice assistant with Claude Code on a Mac. It checks the Mac, installs the app with Homebrew, codex if it is missing, and the Claude Code mod, and leaves every permission prompt, sign-in and macOS dialog to the user.
+description: Install and set up LiveBridge, a free, open-source macOS menu bar app for talking to an open Claude Code session by voice, through GPT-Live on the user's own ChatGPT plan via the codex CLI. Use when the user wants to install, set up or check LiveBridge, or wants to talk to Claude Code by voice, hold a spoken conversation with a coding session, or use a voice assistant with Claude Code on a Mac. It checks the Mac, installs the app with Homebrew, codex if it is missing, and the Claude Code mod; the user signs in to codex and answers macOS's dialogs.
 license: MIT
 compatibility: macOS 14 or later on Apple Silicon, Claude Code 2.1.301 or later, and Homebrew, from a shell on that Mac. Not for claude.ai chat, Cowork or another operating system.
 ---
@@ -20,9 +20,10 @@ If it disagrees with this file, follow the README and tell the user.
 
 ## Rules
 
-- Run each command on its own, so that the user sees and can refuse each one. Never answer or
-  pre-approve a permission prompt, and never write settings to avoid one: no `settings.json`, no
-  allow rules, no `enabledPlugins`.
+- Run each command on its own, so that each one meets your permission check on its own. Never
+  answer or pre-approve a permission prompt. Never edit settings by hand to get past one: no
+  `settings.json` edits, no allow rules. The only settings that change are the ones the
+  `claude plugin` commands in step 5 record themselves: the marketplace and the enabled mod.
 - Never pass `--yes`, `-y` or another flag that answers a question for the user.
 - Never run `codex login`. Never read `~/.codex/auth.json` or any other token or credential, and
   never ask the user for a password, a token or a code. The user signs in to codex in their own
@@ -51,8 +52,8 @@ Tell the user, in your own words:
 - **What it is:** free and open source under the MIT license, and unofficial: not affiliated with,
   endorsed by or supported by Anthropic or OpenAI. It uses codex's experimental realtime API,
   which a codex release can break.
-- **What the user does:** answers each command's permission prompt, signs in to codex in their own
-  Terminal if needed, and answers macOS's dialogs.
+- **What the user does:** decides on each command wherever their agent asks first, signs in to
+  codex in their own Terminal if needed, and answers macOS's dialogs.
 
 Check: the user says to go on. Otherwise stop.
 

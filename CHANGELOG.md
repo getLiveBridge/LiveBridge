@@ -10,8 +10,9 @@ All notable changes to this project are listed here. The format follows
 
 - An install skill, `skills/livebridge-setup/SKILL.md`, in the open Agent Skills format: a coding
   agent in a shell on your Mac checks the requirements, installs the app, codex if it is missing
-  and the mod, and leaves every permission prompt, sign-in and macOS dialog to you. Each release
-  also puts the skill alone, as the text-only plugin `livebridge-setup`, on the `directory` branch.
+  and the mod, and tells you what is yours to do: sign in to codex, answer macOS's dialogs and
+  join a session. Each release also puts the skill alone, as the text-only plugin
+  `livebridge-setup`, on the `directory` branch.
 
 ## [0.6.8]
 

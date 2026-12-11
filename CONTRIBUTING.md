@@ -167,8 +167,8 @@ narrows who can start such a run.
 Once the Release exists, a second job of the same workflow commits the install skill, as the
 text-only plugin `livebridge-setup` that `scripts/build-directory.sh` lays out, to the `directory`
 branch, one commit per release, which Anthropic's plugin directory follows. It needs no secret,
-only the workflow token's right to push that branch; a ruleset on `directory` must leave that
-push possible.
+only the workflow token's `contents: write`; a ruleset on `directory` must leave that push
+possible.
 
 On release day, once the Release exists, move the tap's cask
 ([getLiveBridge/homebrew-tap](https://github.com/getLiveBridge/homebrew-tap)) to the new

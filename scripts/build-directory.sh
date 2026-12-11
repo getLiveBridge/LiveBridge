@@ -25,8 +25,7 @@ const manifest = {
   displayName: "LiveBridge setup",
   version: process.env.VERSION,
   description: "Sets up LiveBridge, a macOS menu bar app for talking to a Claude Code session by " +
-    "voice: checks the Mac, installs the app, codex and the Claude Code mod, and leaves every " +
-    "prompt to you.",
+    "voice: checks the Mac, then installs the app, codex if it is missing, and the Claude Code mod.",
   author: { name: "getLiveBridge" },
   homepage: "https://getlivebridge.com",
   repository: "https://github.com/getLiveBridge/LiveBridge",

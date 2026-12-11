@@ -176,8 +176,9 @@ jobs:
 
   # Rebuilds the `directory` branch, the text-only plugin Anthropic's plugin directory follows
   # (scripts/build-directory.sh), once the tag's Release exists. It needs no secret and no
-  # environment: only the token's right to push that one branch, which no ruleset protects.
-  # Each release adds one commit on top of the last, so the push never has to force.
+  # environment, only `contents: write`, which would let it push any branch no ruleset protects;
+  # the script pushes `directory` alone. Each release adds one commit on top of the last, so the
+  # push never has to force.
   directory:
     needs: release
     runs-on: ubuntu-latest
