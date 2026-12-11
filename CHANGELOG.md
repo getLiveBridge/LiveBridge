@@ -17,6 +17,10 @@ All notable changes to this project are listed here. The format follows
 ### Changed
 
 - Tested with codex 0.177.1; the README's Requirements name it.
+- The README opens with what LiveBridge is, adds how it compares with other ways to talk to Claude
+  and a FAQ, and names the install skill as the one-step install. The docs now say what the code
+  does where they hedged it, and no longer say more than it does: the line opens on any sound loud
+  enough, not only on speech. The site has a `robots.txt`, a sitemap and an `llms.txt`.
 
 ### Removed
 
