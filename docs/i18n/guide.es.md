@@ -5,7 +5,7 @@
 Cada comando, la banda, el menú y cada ajuste; lo que hace la voz; cómo se cobra la línea; y cómo
 actualizar y desinstalar. El [README](README.es.md) tiene el resumen, los requisitos y la
 instalación; [privacy.es.md](privacy.es.md), lo que sale de tu Mac; y
-[known-limitations.es.md](known-limitations.es.md), lo que aún no funciona.
+[known-limitations.es.md](known-limitations.es.md), lo que no hace.
 
 ## Uso
 
@@ -114,8 +114,9 @@ depuración:
 - **Voice**: la voz que oyes es la elegida en los ajustes de voz de ChatGPT para la cuenta con la
   que codex ha iniciado sesión; LiveBridge no la elige (codex 0.174.0 y posteriores).
 - **Prompt** (vacío por defecto): tus propias instrucciones para la voz, como "Háblame en español",
-  hasta 2000 caracteres. Se añaden después de las reglas propias de LiveBridge para la voz, que
-  prevalecen donde ambas discrepan, y se aplican a partir de la próxima vez que se abre la línea.
+  hasta 2000 caracteres. Se añaden después de las reglas propias de LiveBridge para la voz, y a la
+  voz se le indica seguir esas reglas donde ambas discrepan, una instrucción al modelo y no un
+  control; se aplican a partir de la próxima vez que se abre la línea.
 - **Play sounds for requests and answers** (activado por defecto): un sonido breve por cada petición que
   la voz pasa a Claude ([por qué](known-limitations.es.md)) y por cada respuesta, fallo o pregunta
   de Claude que llega a una línea abierta o abriéndose mientras nadie habla. El aviso de un
@@ -181,8 +182,9 @@ depuración:
 - Antes de pasar algo destructivo o dirigido al exterior (borrar, hacer push, publicar, enviar,
   desplegar, pagar), repite la petición y pregunta "¿sí?". Es un hábito que se le indica a la voz
   mantener, no una salvaguarda; [SECURITY.md](../../SECURITY.md) explica qué sí lo es.
-- Lee los resultados en una o dos frases, con el nombre de la sesión. Los bloques de código y las
-  tablas se quedan en la sesión, y las credenciales que reconoce se ocultan.
+- Lee los resultados en una o dos frases, con el nombre de la sesión. Antes de que la voz reciba un
+  resultado, la aplicación deja sus bloques de código y sus tablas en la sesión y oculta las
+  credenciales que reconoce.
 - Vuelve cuando Claude termina. No hace falta mantener la línea abierta: se cierra cuando la
   conversación se calla, y la respuesta de Claude a tu petición vuelve a abrirla y se da a la voz
   para que la diga, así que puedes irte mientras Claude trabaja. Esto vale para la sesión con la que
@@ -233,11 +235,12 @@ mientras alguien habla, mientras todavía puede llegar la respuesta de Claude a 
 acabas de hacer, o para decir esa respuesta, una pregunta de Claude o que Claude espera tu
 permiso:
 
-- Mientras hay una llamada en curso y nadie habla, el micrófono alimenta únicamente un detector de
-  voz en tu Mac. No se envía audio a ninguna parte.
+- Mientras hay una llamada en curso y la línea está cerrada, el micrófono alimenta únicamente un
+  detector de nivel de sonido en tu Mac. No se envía audio a ninguna parte.
   Mientras está silenciado, LiveBridge no tiene el micrófono, y el indicador de micrófono de macOS lo muestra.
-- Cuando empiezas a hablar, se abre la línea. Los 2 segundos anteriores a que empezaras se
-  conservan y se envían primero, para que no se pierdan tus primeras palabras.
+- Cuando el detector oye un sonido por encima de su umbral durante un cuarto de segundo, se abre la
+  línea: tu voz, pero también música o una tele lo bastante fuertes. Los 2 segundos anteriores a ese
+  sonido se conservan y se envían primero, para que no se pierdan tus primeras palabras.
 - La línea se cierra tras un rato de silencio, y el sonido sin palabras (música, una tele) la cierra
   tras un rato propio. [Ajustes](#ajustes) fija cada uno; en 0, ese no la cierra.
 - Cuando la voz pasa una petición a Claude (un traspaso), la línea permanece abierta hasta 2 minutos
@@ -296,13 +299,14 @@ Settings.
 - Después, Settings indica desde qué versión se actualizó. Si no se pudo actualizar el mod,
   muestra esos dos comandos para que los ejecutes tú. Las sesiones de Claude Code ya abiertas
   conservan el mod antiguo hasta que se reinician; Settings lista las unidas que aún lo usan.
-- La descarga de la actualización no pone el atributo de cuarentena, así que macOS no debería
-  detener el primer arranque de la aplicación actualizada para preguntar, como hizo tras la primera
-  descarga; esto se deduce del código y aún no se ha observado. Las comprobaciones de arriba
-  ocupan ese lugar ([SECURITY.md](../../SECURITY.md#what-an-update-installs)). Las versiones
-  posteriores a 0.4.2 se firman con el Developer ID de LiveBridge, así que el permiso del
-  micrófono debería pasar de una a la siguiente; esto se deduce de cómo macOS asocia el permiso y
-  aún no se ha observado. La 0.4.2 y las anteriores se firmaron ad hoc, así que la
+- macOS no detiene el primer arranque de la aplicación actualizada para preguntar, como hizo tras
+  la primera descarga: su comprobación del primer arranque solo se aplica a una aplicación marcada
+  como descargada (en cuarentena), y la descarga de la actualización no pone esa marca. Las
+  comprobaciones de arriba ocupan ese lugar
+  ([SECURITY.md](../../SECURITY.md#what-an-update-installs)). Las versiones posteriores a 0.4.2 se
+  firman con el Developer ID de LiveBridge, y macOS asocia el permiso del micrófono al equipo de
+  firma y al identificador de paquete de la aplicación, así que el permiso pasa de una versión a la
+  siguiente. La 0.4.2 y las anteriores se firmaron ad hoc, así que la
   primera actualización desde una de ellas vuelve a pedir el micrófono una vez, en el primer
   **Start**.
 
@@ -348,4 +352,4 @@ copias en su siguiente arranque; tras desinstalar, bórrala a mano si existe.
 
 `claude plugin uninstall` puede dejar la instantánea del mod,
 `~/.claude/plugins/store/livebridge_*.json`: la documentación de Claude Code sobre lo que borra no
-nombra ese archivo, y esto no se ha ejecutado. Bórralo a mano si está ahí.
+nombra ese archivo. Bórralo a mano si está ahí.

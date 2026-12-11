@@ -12,8 +12,8 @@ terminal, not in claude.ai chat or Cowork; there it gives you the manual steps i
 ## What it installs
 
 - **The LiveBridge app**, from LiveBridge's own Homebrew tap,
-  [getlivebridge/tap](https://github.com/getLiveBridge/homebrew-tap). That tap is third-party: it
-  is not one of Homebrew's own casks.
+  [getlivebridge/tap](https://github.com/getLiveBridge/homebrew-tap), which is not one of
+  Homebrew's own casks.
 - **OpenAI's codex CLI**, with Homebrew, if it is not installed yet.
 - **The `livebridge` mod for Claude Code**, from the
   [getLiveBridge/LiveBridge](https://github.com/getLiveBridge/LiveBridge) repository's plugin

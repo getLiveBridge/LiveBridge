@@ -48,7 +48,8 @@ LiveBridge क्या नहीं करता, या केवल आंश
 - जो नतीजा तब आता है जब line उसका इंतज़ार कर रही हो, वह voice को बोलने के लिए text के रूप में जाता
   है; codex में ऐसा कोई call नहीं है जो voice को तुरंत बुलवाए, इसलिए कब बोलना है यह model तय करता
   है। end-to-end smoke test ([scripts/smoke.sh](../../scripts/smoke.sh)) जाँचता है कि voice ऐसा नतीजा
-  आपके अगले शब्दों से पहले कह दे; वह कितनी जल्दी बोलता है, यह मापा नहीं गया। अगर नहीं बोलता, तो
+  आपके अगले शब्दों से पहले कह दे। app उसे voice को तब देता है जब आप और voice दोनों 0.8 सेकंड तक चुप
+  रहे हों; उसके बाद voice कब बोलता है, यह model तय करता है। अगर नहीं बोलता, तो
   नतीजा न सुना हुआ रहता है: वह
   आपके अगले शब्दों के साथ फिर voice को जाता है, या line बंद होने पर chime बजती है।
 - जब Claude का जवाब line को फिर से खोलता है, तो voice चुप रह सकता है: मापे गए 14 में से 4 runs में
@@ -67,9 +68,11 @@ LiveBridge क्या नहीं करता, या केवल आंश
   ([विवरण](../../docs/research/2026-11-05-gpt-live-limits.md))। जिस इनकार को वह नहीं पहचानता, जैसे बिना
   कारण बताए गिरी हुई line ("The voice session closed (transport_closed)."), उसमें call चालू रहती है,
   इसलिए आपके अगले शब्द फिर कोशिश करते हैं; limit reset होने तक **Stop** दबाएँ।
-- जो prompt composer में टाइप नहीं किया गया (host का संदेश, schedule, दूसरा agent और शायद Remote
-  Control), वह voice की conversation में आपके शब्दों के रूप में दर्ज नहीं होता, हालाँकि उस पर Claude
-  का जवाब दर्ज होता है, और pause में वह चल रहे turn को अस्वीकार नहीं करता
+- जिस prompt को Claude Code composer में टाइप किया गया चिह्नित नहीं करता (schedule, दूसरा agent, host
+  का बिना चिह्न वाला संदेश), वह voice की conversation में आपके शब्दों के रूप में दर्ज नहीं होता, हालाँकि
+  उस पर Claude का जवाब दर्ज होता है, और pause में वह चल रहे turn को अस्वीकार नहीं करता। host का जो
+  संदेश किसी व्यक्ति का चिह्नित हो, वह mod तक टाइप किए गए की तरह पहुँचता है, इसलिए आपका दर्ज होता है,
+  और Remote Control भी, अगर Claude Code उसे टाइप किया गया चिह्नित करे
   ([SECURITY.md](../../SECURITY.md#what-session-text-can-do) बताता है कि कौन-से prompt आपके माने जाते
   हैं)।
 - जहाँ Claude Code का provider (Bedrock, Vertex या Foundry) **Summary model** में चुना model नहीं देता,
@@ -91,9 +94,7 @@ LiveBridge क्या नहीं करता, या केवल आंश
   नहीं हुआ है (नया session, या अभी-अभी दोबारा खोला गया), "/live isn't a command here." दिखा सकता है।
   Command फिर भी चलता है। Desktop ऐसे session के commands की सूची एक ऐसी जाँच से बनाता है जो hooks
   बंद करके चलती है, इसलिए mod का code, जो `/live` घोषित करता है, वहाँ नहीं चलता; session चलने लगने के
-  बाद desktop सूची session से ही लेता है। mod के पास इसका कोई समाधान नहीं है: एक static command फ़ाइल
-  `/livebridge:live` के रूप में सूचीबद्ध होती, `/live` के रूप में नहीं, और hooks बंद होने पर वह अपना text
-  mod चलाने के बजाय model को भेज देती।
+  बाद desktop सूची session से ही लेता है।
 - किसी जवाब ने इंतज़ार कर रहे नतीजे को बताया या नहीं, इसका फ़ैसला उसके शब्दों से होता है, सिर्फ़
   अंग्रेज़ी और रूसी के आम शब्दों की सूची के साथ
   ([नियम](../../docs/architecture/overview.md#a-result-while-the-line-is-closed))। किसी दूसरी भाषा में, अगर
@@ -105,9 +106,9 @@ LiveBridge क्या नहीं करता, या केवल आंश
   लेकिन voice उसके बारे में कुछ नहीं कहता और menu दिखाता है कि Claude काम कर रहा है, इसलिए अगर
   जवाब में देर लगे तो Claude Code देखें। `/plugin` उन hooks के नाम बताता है, और Claude Code के हाल
   के versions एक line भी दिखाते हैं कि hook छोड़ दिया गया। Claude के सवाल फिर भी voice तक पहुँचते
-  हैं। Hooks को एक Linux container में [मापा गया](../../docs/adr/0001-platform-findings.md); voice और
-  menu bar क्या करते हैं, यह code से निकलता है, और कोई असली line नहीं चलाई गई। Team और Enterprise
-  का मामला Claude Code के documentation से लिया गया है।
+  हैं। वहाँ hooks नहीं चलते, यह एक Linux container में [मापा गया](../../docs/adr/0001-platform-findings.md),
+  और voice और menu क्या दिखाते हैं, यह उसी से निकलता है: hook के बिना app तक कोई सूचना नहीं पहुँचती।
+  Team और Enterprise का मामला Claude Code के documentation से लिया गया है।
 - Managed settings में `allowManagedHooksOnly`, `allowManagedModsOnly` या `disableAllHooks` होने
   पर mod load नहीं होता और `/live` काम नहीं करता। Administrator [mod को organization के अपने mod
   के रूप में install कर सकता
