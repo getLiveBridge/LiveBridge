@@ -134,6 +134,15 @@ Claude Code session with `app/Tests/Smoke/fake-session.mjs`. The voice is a lang
 a run can fail on its wording; if a check fails, run it again before reading much into it, and
 report the rate if it keeps failing.
 
+Once a week, `.github/workflows/codex-watch.yml` checks the latest codex on npm against what the
+app needs of it, with `scripts/codex-watch.sh`, and opens an issue for a release the README's
+`tested with` line does not name yet: what broke, or a reminder to run the smoke test first. Its
+header says what it cannot catch. To check the codex on your `PATH` yourself:
+
+```sh
+scripts/codex-watch.sh check "$(command -v codex)"
+```
+
 ## Releasing
 
 The app and the mod share one version. The release commit sets it in `app/Support/Info.plist`

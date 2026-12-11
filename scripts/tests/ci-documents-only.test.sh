@@ -1,7 +1,8 @@
 #!/bin/sh
 # CI's long check is skipped only for a change that nothing in it could fail on. A scratch repository
 # holds each kind of change; anything but a document, a rename out of code, or a change to a line
-# the check reads from a document must run it. ci.yml must run the check when the answer is missing.
+# a check reads from a document (the Claude Code floor, the codex tested with) must run it. ci.yml
+# must run the check when the answer is missing.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 detector="$root/scripts/ci-documents-only.sh"
@@ -25,7 +26,7 @@ echo 'doc' >docs/a.md
 echo 'body{}' >site/style.css
 echo 'scratch' >scripts/a.sh
 echo 'on: push' >.github/workflows/a.yml
-printf -- '- Claude Code 2.1.301 or later\nProse\n' >README.md
+printf -- '- Claude Code 2.1.301 or later\n- codex (`codex`, tested with 0.172.0)\nProse\n' >README.md
 printf '<p>Claude Code 2.1.301</p>\n<p>Prose</p>\n' >site/index.html
 printf -- '- Claude Code 2.1.301 or later\nProse\n' >docs/i18n/README.ru.md
 git add -A
@@ -69,6 +70,8 @@ sed -i.bak 's/2.1.301/2.1.302/' site/index.html && rm site/index.html.bak
 expect 'the Claude Code floor on the site' no
 sed -i.bak 's/2.1.301/2.1.302/' docs/i18n/README.ru.md && rm docs/i18n/README.ru.md.bak
 expect 'the Claude Code floor in a translated README' no
+sed -i.bak 's/0.172.0/0.177.1/' README.md && rm README.md.bak
+expect 'the codex version the weekly codex check reads from the README' no
 sed -i.bak '/Claude Code/d' README.md && rm README.md.bak
 expect 'the floor line removed' no
 echo '- Claude Code 2.1.400 or later' >>README.md
