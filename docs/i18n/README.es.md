@@ -51,11 +51,12 @@ línea, así que no ahorra minutos ([Facturación](#facturación-bajo-control-po
   pregunta que necesita el código sigue yendo a Claude. Cuando a la voz le falta parte de la sesión,
   la línea pide aparte un breve resumen, escrito por el modelo elegido en Ajustes (Haiku 5.5 por
   defecto) (mientras **Pause sync** está activado, solo cuando no tiene ningún resumen).
-- **Claude solo oye tus palabras.** Diga lo que diga la voz, Claude recibe como petición solo tus
-  propias palabras tal como las oyó el micrófono, con las frases de la voz citadas después como
-  contexto. Un traspaso con palabras que no dijiste, o uno hecho mientras estás silenciado, se
-  rechaza, y a la voz se le dice que no se pasó nada. La voz sigue decidiendo cuándo hacer el
-  traspaso ([qué significa eso](known-limitations.es.md)).
+- **La petición son tus propias palabras.** Diga lo que diga la voz, la petición que recibe Claude
+  son solo tus propias palabras tal como las oyó el micrófono. Un traspaso con palabras que no
+  dijiste, o uno hecho mientras estás silenciado, se rechaza, y a la voz se le dice que no se pasó
+  nada. Las frases de la voz acompañan a la petición como contexto citado, que a Claude se le indica
+  usar solo para resolver nombres y ambigüedades, y la voz decide cuándo hacer el traspaso
+  ([SECURITY.md](../../SECURITY.md#what-the-microphone-can-do)).
 - **Aléjate mientras Claude trabaja.** La respuesta de Claude a tu petición vuelve a abrir la línea
   cerrada y la voz la dice. Si la voz se queda callada, la respuesta suena con un timbre y espera,
   así que no se pierde ([qué puede salir mal](#limitaciones-conocidas)).
@@ -101,11 +102,13 @@ de tu plan ([Facturación](#facturación-bajo-control-por-diseño)).
 >
 > **Construido sobre la API experimental de tiempo real de codex.** LiveBridge llega a la voz a
 > través de codex con tu inicio de sesión de ChatGPT, una vía que OpenAI no documenta para
-> aplicaciones de terceros, así que una versión de codex puede romperlo. Cada semana, CI comprueba
-> la última versión de codex frente a cada método, clave y valor de app-server que usa LiveBridge, y
-> abre una incidencia que dice si lo supera. Un codex que responde con una forma que LiveBridge no
-> entiende detiene la llamada con una frase que lo dice, y tus sesiones de Claude Code siguen
-> funcionando sin la voz.
+> aplicaciones de terceros, así que una versión de codex puede romperlo. Una vez por semana, CI
+> comprueba la última versión de codex en npm frente a cada método, clave y valor de app-server que
+> usa LiveBridge, y abre una incidencia que dice si lo supera. Un codex que responde con una forma
+> que LiveBridge no entiende detiene la llamada con una frase que lo dice, y tus sesiones de Claude
+> Code siguen funcionando sin la voz. Un cambio dentro de los mensajes de la voz durante una llamada
+> no se detecta así: un traspaso que codex ya no marca como tal no llega a Claude, y el sonido corto
+> de una petición en cola no suena.
 >
 > **Necesitas:** Apple Silicon con macOS 14 o posterior, Claude Code 2.1.301 o posterior y
 > [codex](https://github.com/openai/codex) con sesión iniciada (`codex login`) en un plan de ChatGPT
@@ -137,8 +140,9 @@ claude plugin install livebridge@livebridge
 5. Pulsa **Start**. La primera vez, macOS pide el micrófono: permítelo. En macOS 15 y posteriores
    también pregunta si LiveBridge puede encontrar dispositivos en tu red local; la línea de voz
    también lo necesita. La banda muestra ahora **Listening**: un detector de nivel de sonido en tu
-   Mac espera, y ningún audio sale de tu Mac hasta que un sonido lo bastante fuerte abre la línea,
-   sea tu voz o una televisión. Con un mod actual, Start ya pide a la sesión un breve resumen cuando
+   Mac espera, y ningún audio sale de tu Mac hasta que se abre la línea, por un sonido lo bastante
+   fuerte (sea tu voz o una televisión) o por la respuesta, la pregunta o el aviso de permiso de
+   Claude; mientras está abierta, el audio del micrófono va con ella. Con un mod actual, Start ya pide a la sesión un breve resumen cuando
    a la voz le falta parte de ella, como en una primera llamada, salvo que **Pause sync** lo
    retenga: Claude lo escribe a través de tu Claude Code, a cargo de tu uso de Claude, y llega a
    OpenAI solo con la línea ([cuándo](guide.es.md#la-banda-y-el-menú)).
@@ -302,10 +306,11 @@ Lo que hace LiveBridge, según lo que hace su código:
   propio modelo, sus herramientas y su modo de permisos.
 - Funciona con cualquier sesión de Claude Code que cargue el mod, en un terminal o en la pestaña Code
   de la aplicación de escritorio, y una sola voz atiende a cada sesión que unes con `/live`.
-- La línea se cierra cuando la conversación se calla, y la respuesta de Claude a tu petición vuelve
-  a abrirla.
-- Claude recibe como petición solo tus propias palabras tal como las oyó el micrófono; la aplicación
-  rechaza cualquier otro traspaso ([detalles](known-limitations.es.md)).
+- La línea se cierra cuando la conversación se calla, y la respuesta de Claude a una petición que la
+  voz le pasó vuelve a abrirla.
+- La petición que recibe Claude son solo tus propias palabras tal como las oyó el micrófono, con las
+  frases de la voz como contexto citado; la aplicación rechaza cualquier otro traspaso
+  ([detalles](known-limitations.es.md)).
 - Nunca responde a una solicitud de permiso; lo haces tú, en Claude Code.
 
 Para hablar con Claude solo con las aplicaciones y el plan de Anthropic, sin nada más que instalar,
@@ -330,9 +335,8 @@ Claude como siempre. La línea se cierra en silencio para ahorrar minutos
 
 ### ¿Funciona en Windows, Linux o un Mac con Intel?
 
-No. LiveBridge funciona en macOS 14 o posterior en Apple Silicon. El mod y el protocolo entre él y
-la aplicación son portables, así que un port empieza con una aplicación para la nueva plataforma
-([Hoja de ruta](#hoja-de-ruta-y-ayuda-buscada)).
+No. LiveBridge funciona en macOS 14 o posterior en Apple Silicon; hoy tanto la aplicación como el
+mod están ligados a macOS ([Hoja de ruta](#hoja-de-ruta-y-ayuda-buscada)).
 
 ### ¿Es LiveBridge un producto oficial de Anthropic u OpenAI?
 
@@ -349,18 +353,22 @@ la respondes en el teclado. A la voz se le avisa cuando una solicitud espera, y 
 
 ### ¿Puede la voz hacer que Claude haga algo que no dije?
 
-No con palabras que no dijiste: Claude recibe como petición solo tus propias palabras tal como las
-oyó el micrófono, y la aplicación rechaza cualquier otro traspaso. La voz decide cuándo hacer el
-traspaso, así que palabras que le dijiste pueden llegar a Claude aunque no las dijeras como
-petición, y todo lo que oye tu micrófono cuenta como habla
+La petición no puede contener palabras que no dijiste: Claude recibe como petición solo tus propias
+palabras tal como las oyó el micrófono, y la aplicación rechaza cualquier otro traspaso. Las frases
+de la voz llegan a Claude como contexto citado, que a Claude se le indica tratar como datos, una
+instrucción y no un control: un «sí» que dices al «Borro las ramas antiguas, ¿sí?» de la voz es una
+petición cuyo significado está en la frase de la voz. La voz también decide cuándo hacer el
+traspaso, y todo lo que oye tu micrófono cuenta como habla
 ([SECURITY.md](../../SECURITY.md#what-the-microphone-can-do)).
 
 ### ¿Se envía el audio de mi micrófono todo el tiempo?
 
-No. Entre líneas funciona en tu Mac un detector de nivel de sonido y no se envía nada. Cualquier
-sonido por encima de su umbral, sea tu voz o una televisión, abre la línea, que envía audio desde 2
-segundos antes de ese sonido hasta que la línea se cierra; con Mute, LiveBridge no tiene ningún
-micrófono ([Privacidad](privacy.es.md)).
+No. Mientras la línea está cerrada, funciona en tu Mac un detector de nivel de sonido y no se envía
+nada. La línea se abre con cualquier sonido por encima de su umbral, sea tu voz o una televisión, y
+envía audio desde 2 segundos antes de ese sonido; también se abre con la respuesta de Claude a una
+petición que pasaste, una pregunta o un aviso de permiso, y envía audio desde ese momento. En ambos
+casos envía lo que oye el micrófono hasta que se cierra, estés o no delante. Con Mute, LiveBridge no
+tiene ningún micrófono ([Privacidad](privacy.es.md)).
 
 ### ¿Puede un agente de programación instalarlo por mí?
 
@@ -370,10 +378,13 @@ codex, respondiendo a los diálogos de macOS y escribiendo `/live`.
 
 ### ¿Qué pasa cuando una nueva versión de codex o de Claude Code cambia algo?
 
-Un trabajo semanal de CI comprueba cada nueva versión de codex frente a lo que usa LiveBridge y abre
-una incidencia para ella, y CI prueba el mod en la versión más antigua de Claude Code que admite
-LiveBridge ([Requisitos](#requisitos)). Un codex que responde con una forma que LiveBridge no
-entiende detiene la llamada con una frase que lo dice; Claude Code sigue funcionando.
+Una vez por semana, CI comprueba la última versión de codex en npm frente a cada método, clave y
+valor de app-server que usa LiveBridge, y abre una incidencia para ella; lo que llevan dentro los
+mensajes de codex, y el audio, solo lo muestra una llamada real. CI también prueba el mod en la
+versión más antigua de Claude Code que admite LiveBridge ([Requisitos](#requisitos)). Un codex que
+responde con una forma que LiveBridge no entiende detiene la llamada con una frase que lo dice, y
+Claude Code sigue funcionando; un cambio dentro de los mensajes de la voz puede, en cambio, dejar un
+traspaso que nunca llega a Claude, y eso lo delata la ausencia del sonido de la petición.
 
 ## Limitaciones conocidas
 
@@ -382,8 +393,8 @@ cada punto medido. En resumen:
 
 - **La voz es un modelo de lenguaje y no siempre hace lo que se le dice.** A veces dice que está
   mirando sin pasar la petición, así que nada llega a Claude: si no sigue el sonido corto de una
-  petición en cola, repítela. Puede decir en voz alta cosas como si las hubieras dicho tú; Claude
-  sigue recibiendo como petición solo tus propias palabras. Puede quedarse callada cuando la
+  petición en cola, repítela. Puede decir en voz alta cosas como si las hubieras dicho tú; la
+  petición que recibe Claude sigue siendo solo tus propias palabras. Puede quedarse callada cuando la
   respuesta de Claude reabre la línea; entonces la respuesta suena con un timbre y espera. Puede no
   mencionar una pregunta o una solicitud de permiso que Claude espera, así que no confíes en que te
   la anuncie cuando estés lejos del Mac. La solicitud sigue esperando en Claude Code, y LiveBridge
@@ -450,9 +461,10 @@ etiqueta
 [CONTRIBUTING.md](../../CONTRIBUTING.md#where-to-start) indica los archivos que conviene leer primero.
 
 - **Windows y Linux.** La aplicación de la barra de menús, su página de audio y el servidor de
-  sockets están ligados a macOS; el protocolo entre el mod y la aplicación, y el propio mod, son
-  portables. Un port empieza con una aplicación para la nueva plataforma que hable el mismo
-  protocolo.
+  sockets están ligados a macOS. El protocolo entre el mod y la aplicación es portable; el mod
+  encuentra la aplicación por una ruta de socket de macOS y la abre con el `open` de macOS, así que
+  un port necesita una aplicación para la nueva plataforma que hable el mismo protocolo, y un cambio
+  en cómo el mod la encuentra y la abre.
 - **Otros agentes como agente de trabajo**, como Codex CLI, Hermes Agent o Gemini CLI: cada uno
   necesita su propio adaptador que hable el mismo protocolo que el mod de Claude Code.
 - **Otros proveedores de voz**, como la OpenAI Realtime API con tu propia clave de API o la Gemini

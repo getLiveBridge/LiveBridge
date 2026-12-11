@@ -115,7 +115,7 @@
   </svg>
 </header>
 
-<p class="unofficial"><strong>Unofficial.</strong> Not affiliated with, endorsed by or supported by Anthropic or OpenAI. LiveBridge relies on codex’s experimental realtime API, which can change with any codex release. Every week, CI checks the latest codex release against everything LiveBridge uses of it; a codex that answers in a shape LiveBridge does not understand stops the call with one sentence saying so, and Claude Code goes on working.</p>
+<p class="unofficial"><strong>Unofficial.</strong> Not affiliated with, endorsed by or supported by Anthropic or OpenAI. LiveBridge relies on codex’s experimental realtime API, which can change with any codex release. Once a week, CI checks the latest codex release against each app-server method, key and value LiveBridge uses. A codex that replies in a shape LiveBridge does not understand stops the call with one sentence saying so, and Claude Code goes on working.</p>
 
 <main id="main">
 
@@ -148,7 +148,7 @@
       </div>
       <div>
         <dt>You stop paying for silence</dt>
-        <dd>OpenAI prices voice by the minute, and on its API silence counts too. So LiveBridge closes the line after a stretch of quiet (20 seconds unless you set it from 0 to 300 in Settings) and opens it again when you speak, with the conversation where you left it. Once the line has closed, sound detection runs on your Mac and no audio is sent until a sound loud enough, your voice or a TV alike, opens the line again. After a handoff the line waits up to 2 minutes for Claude’s answer, and the menu shows your minutes and your Codex and Claude usage. The README’s <a href="https://github.com/getLiveBridge/LiveBridge#billing-aware-by-design">Billing</a> section has the timings.</dd>
+        <dd>OpenAI prices voice by the minute, and on its API silence counts too. So LiveBridge closes the line after a stretch of quiet (20 seconds unless you set it from 0 to 300 in Settings) and opens it again when you speak, with the conversation where you left it. Once the line has closed, sound detection runs on your Mac and no audio is sent until the line opens again, for a sound loud enough (your voice or a TV alike) or for Claude’s answer, question or permission notice; while it is open, the microphone’s audio goes with it. After a handoff the line waits up to 2 minutes for Claude’s answer, and the menu shows your minutes and your Codex and Claude usage. The README’s <a href="https://github.com/getLiveBridge/LiveBridge#billing-aware-by-design">Billing</a> section has the timings.</dd>
       </div>
       <div>
         <dt>Free, open, no telemetry</dt>
@@ -159,12 +159,12 @@
         <dd>Join several sessions and pick the one to talk to from the menu; another session’s result that arrives while the line is closed chimes and waits until you next speak. Each Claude Code session has its own conversation with the voice, carried across Stop and Start. What you type in a joined session and Claude’s final answers go into it too, so you can switch between speaking and typing. None of it reaches OpenAI until a line opens, and a setting pauses this while the call is stopped.</dd>
       </div>
       <div>
-        <dt>Claude hears only your words</dt>
-        <dd>Whatever the voice says, Claude receives as the request only your own words as the microphone heard them. A handoff whose words you did not say, or one made while you are muted, is refused, and the voice is told nothing was handed off. The voice still decides when to hand off.</dd>
+        <dt>The request is your own words</dt>
+        <dd>Whatever the voice says, the request Claude receives is only your own words as the microphone heard them. A handoff whose words you did not say, or one made while you are muted, is refused, and the voice is told nothing was handed off. The voice’s lines go with the request as quoted context, which Claude is told to use only to resolve names and ambiguity, and the voice decides when to hand off.</dd>
       </div>
       <div>
         <dt>Checked updates and versions</dt>
-        <dd>An update installs only when you click Install, and only after GitHub’s build attestation for that release verifies and the app inside passes its bundle, version and signature checks. CI tests the mod on the oldest Claude Code LiveBridge supports, and checks each new codex release once a week.</dd>
+        <dd>An update installs only when you click Install, and only after GitHub’s build attestation for that release verifies and the app inside passes its bundle, version and signature checks. CI tests the mod on the oldest Claude Code LiveBridge supports, and checks the latest codex release once a week.</dd>
       </div>
       <div>
         <dt>Your Claude keeps its permissions</dt>
@@ -249,7 +249,7 @@ claude plugin install livebridge@livebridge</code></pre>
     <ul class="directions">
       <li>
         <h3>Windows and Linux</h3>
-        <p>The wire between the mod and the app is portable. A port starts with an app for the new platform that speaks the same wire.</p>
+        <p>The wire between the mod and the app is portable. A port needs an app for the new platform that speaks the same wire, and a change to how the mod finds and opens it.</p>
       </li>
       <li>
         <h3>Other agents as the worker</h3>
