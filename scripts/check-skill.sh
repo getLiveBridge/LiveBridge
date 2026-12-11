@@ -1,8 +1,11 @@
 #!/bin/sh
-# Exits 0 when the install skill (skills/livebridge-setup/SKILL.md) agrees with README.md: its code
-# blocks install exactly what the README's Quick start block runs plus the Homebrew commands its
-# Requirements give, every version it names is the README's Claude Code floor, and every macOS it
-# names is the README's minimum. The README wins; the skill says so. Arguments: README, then skill.
+# Exits 0 when the install skill (skills/livebridge-setup/SKILL.md) agrees with README.md: the
+# install commands in its code blocks (lines that start with `brew install`, `claude plugin
+# marketplace add`, `claude plugin install`, `npm install` or `npx`) are the same as those in the
+# README's Quick start code block plus the Homebrew ones in backquotes under its Requirements,
+# every version it names is the README's Claude Code floor, and every macOS it names is the
+# README's minimum. Other commands are not compared. The README wins; the skill says so.
+# Arguments: README, then skill. scripts/ci-documents-only.sh runs it too.
 set -eu
 readme=${1:-README.md}
 skill=${2:-skills/livebridge-setup/SKILL.md}
@@ -18,13 +21,17 @@ section() { awk -v heading="## $2" '$0 == heading { on = 1; next } /^## / { on =
 # The lines inside fenced code blocks, indentation removed.
 fenced() { awk '/^[ \t]*```/ { inside = !inside; next } inside { sub(/^[ \t]+/, ""); print }'; }
 
+# Install commands, one per line, sorted.
+installs() {
+  grep -E '^(brew install|claude plugin (marketplace add|install)|npm install|npx) ' | sort -u || true
+}
+
 wanted=$(
-  section "$readme" 'Quick start' | fenced | grep -v -e '^#' -e '^$' || true
+  section "$readme" 'Quick start' | fenced
   section "$readme" Requirements | grep -oE '`brew install[^`]*`' | tr -d '`' || true
 )
-wanted=$(printf '%s\n' "$wanted" | sort -u)
-given=$(fenced <"$skill" |
-  grep -E '^(brew install|claude plugin (marketplace add|install)|npm install|npx) ' | sort -u || true)
+wanted=$(printf '%s\n' "$wanted" | installs)
+given=$(fenced <"$skill" | installs)
 if [ "$given" != "$wanted" ]; then
   problem "the skill's install commands differ from the README's.
 README.md:
