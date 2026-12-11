@@ -547,7 +547,7 @@ export const register: Register = on => {
     if (saved !== undefined) {
       tracker = new TurnTracker(saved as TurnSnapshot)
       // A snapshot from before sync says nothing: none of its turns reached the app. More turns than
-      // the snapshot saw ran with the mod off: disabling it ends no session, so its key stayed.
+      // the snapshot saw ran with the mod off: before Claude Code 2.1.333 disabling it ended no session.
       const { hasGap, sessionTurns } = saved as { hasGap?: boolean; sessionTurns?: number }
       if (hasGap !== false || (sessionTurns ?? Infinity) < ((await turnCount($)) ?? 0)) noteGap()
       await serial(() => turnOn($, false))
@@ -710,6 +710,9 @@ export const register: Register = on => {
 
   on('session.end', async ($, e, next) => {
     // After /clear the session goes on under a new id: the next poll leaves the old one and joins.
+    // Any other end leaves and deletes the key (SECURITY.md). `other` is a quit by Ctrl+C or a
+    // signal as well as Claude Code restarting itself (`/tui`), which the mod cannot tell apart, so
+    // a restart leaves too and `/live` joins again (docs/known-limitations.md).
     if (e.reason !== 'clear') await serial(() => turnOff($))
     return next(e)
   })

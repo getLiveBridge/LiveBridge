@@ -71,8 +71,7 @@ Claude Code.
 
 The codex side is `app/Sources/BridgeCore/Codex/`. `RealtimeSession.swift` declares the
 `RealtimeControlling` protocol and implements it over `codex app-server` (`JSONRPCClient.swift`,
-`CodexLaunch.swift`); `Voices.swift` lists the voices for Settings, and `CodexHelp.swift`
-explains a missing or signed-out codex. `Bridge` takes a factory for the controller, wired in
+`CodexLaunch.swift`), and `CodexHelp.swift` explains a missing or signed-out codex. `Bridge` takes a factory for the controller, wired in
 `app/Sources/LiveBridge/App.swift`, and `FakeVoice` in
 `app/Tests/BridgeCoreTests/BridgeTests.swift` is a minimal implementation to start from. A
 provider reports the voice's handoffs, utterances and close as `RealtimeEvent`s. `open` takes
@@ -135,6 +134,15 @@ It builds the debug app, plays a WAV made with `say` as the microphone, and stan
 Claude Code session with `app/Tests/Smoke/fake-session.mjs`. The voice is a language model, so
 a run can fail on its wording; if a check fails, run it again before reading much into it, and
 report the rate if it keeps failing.
+
+Once a week, `.github/workflows/codex-watch.yml` checks the latest codex on npm against what the
+app needs of it, with `scripts/codex-watch.sh`, and opens an issue for a release the README's
+`tested with` line does not name yet: what broke, or a reminder to run the smoke test first. Its
+header says what it cannot catch. To check the codex on your `PATH` yourself:
+
+```sh
+scripts/codex-watch.sh check "$(command -v codex)"
+```
 
 ## Releasing
 

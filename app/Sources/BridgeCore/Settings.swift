@@ -4,8 +4,6 @@ import os
 
 /// The app's own settings, kept in `<data dir>/settings.json`.
 public struct Settings: Codable, Sendable, Equatable {
-  /// The realtime voice; nil leaves the choice to codex.
-  public var voice: String?
   /// Keep what the owner types while the call is stopped out of the voice's conversation, and
   /// load no summary by itself: only Load context does, or an older mod's `/live context`, and a
   /// session's first summary under `loadContextOnFirstCall`.
@@ -42,11 +40,10 @@ public struct Settings: Codable, Sendable, Equatable {
   public var summaryModel = SummaryModel.default
 
   public init(
-    voice: String? = nil, pauseSyncWhileStopped: Bool = false, loadContextOnFirstCall: Bool = true,
+    pauseSyncWhileStopped: Bool = false, loadContextOnFirstCall: Bool = true,
     notifyResults: Bool = true, confirmHandoffs: Bool = true, prompt: String = "",
     connectsOverTCP: Bool = false, checkUpdatesAutomatically: Bool? = nil, debugMode: Bool = false
   ) {
-    self.voice = voice
     self.pauseSyncWhileStopped = pauseSyncWhileStopped
     self.loadContextOnFirstCall = loadContextOnFirstCall
     self.notifyResults = notifyResults
@@ -68,9 +65,9 @@ public struct Settings: Codable, Sendable, Equatable {
   /// The key of the setting this one replaced.
   private enum LegacyKeys: String, CodingKey { case autoContext }
 
-  /// A field the file lacks keeps its default, and one it no longer has (`model`) is ignored; a
-  /// field of the wrong type, a hand edit's `7.5` or `"20"`, keeps its default too, not the whole
-  /// file, which the next change would write over. An old `autoContext: false`, the owner's
+  /// A field the file lacks keeps its default, and one it no longer has (`model`, `voice`) is
+  /// ignored; a field of the wrong type, a hand edit's `7.5` or `"20"`, keeps its default too,
+  /// not the whole file, which the next change would write over. An old `autoContext: false`, the owner's
   /// choice to load summaries by hand, becomes the pause when the file does not say. A file from
   /// before `loadContextOnFirstCall` leaves it off under the pause: that owner chose context only
   /// from the menu, and an update must not widen it.
@@ -79,7 +76,6 @@ public struct Settings: Codable, Sendable, Equatable {
     func read<Value: Decodable>(_ key: CodingKeys) -> Value? {
       try? container.decodeIfPresent(Value.self, forKey: key)
     }
-    voice = read(.voice)
     let optedOut =
       (try? decoder.container(keyedBy: LegacyKeys.self)
         .decodeIfPresent(Bool.self, forKey: .autoContext)) == false
@@ -101,7 +97,7 @@ public struct Settings: Codable, Sendable, Equatable {
 
 /// The settings: the one copy the app has, read where each is needed and written on each
 /// change. Observable, so the Settings window follows it; safe from any thread, as the line
-/// reads the voice and the prompt each time it opens.
+/// reads the prompt each time it opens.
 public final class SettingsStore: Sendable, Observable {
   private let file: URL?
   private let state: OSAllocatedUnfairLock<Settings>

@@ -77,8 +77,12 @@ settings named here.
 - A session still on a mod from before this release, until it restarts, is not synced: it loads a
   summary as a session with missing turns does, and no pause refuses its lines ([what else
   differs](../CHANGELOG.md)).
-- A Claude Code session that was already open before the mod loaded may need to be reopened
-  before `/live` works in it.
+- In a Claude Code session that was already open when the mod was installed, `/live` works only
+  after `/reload-plugins` in that session, or after the session is reopened.
+- When Claude Code restarts itself, as `/tui` does, a session that had run `/live` leaves
+  LiveBridge and comes back without it: type `/live` in it again. Claude Code ends a session the
+  same way when you quit it with Ctrl+C, so the mod cannot tell a restart from a quit, and on a
+  quit it must leave and delete what it kept for the session ([SECURITY.md](../SECURITY.md)).
 - In the Claude desktop app, `/live` typed in a session whose Claude Code process has not
   started yet (a new session, or one just reopened) can show "/live isn't a command here." The
   command still runs. The desktop lists such a session's commands from a check it runs with hooks

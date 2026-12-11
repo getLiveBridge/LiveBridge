@@ -98,7 +98,8 @@ Homebrew नहीं है? हर [release](https://github.com/getLiveBridge/
 ([डिस्क इमेज से](#डिस्क-इमेज-से)), या उसे खुद build करें ([सोर्स से](#सोर्स-से))। mod हर तरीके में
 एक ही तरह install होता है।
 
-अगर पहले से खुले session में `/live` नहीं मिलता, तो session दोबारा खोलें ([क्यों](#ज्ञात-सीमाएँ))।
+अगर पहले से खुले session में `/live` नहीं मिलता, तो उसमें `/reload-plugins` चलाएँ, या session दोबारा
+खोलें ([क्यों](#ज्ञात-सीमाएँ))।
 disk image, सोर्स से build और अनुमतियाँ [इंस्टॉल करना](#इंस्टॉल-करना) में हैं; बाकी
 [अपडेट करना](guide.hi.md#अपडेट-करना), [अनइंस्टॉल करना](guide.hi.md#अनइंस्टॉल-करना) और [उपयोग](#उपयोग) में।
 
@@ -106,7 +107,7 @@ disk image, सोर्स से build और अनुमतियाँ [इ
 
 - Apple Silicon पर macOS 14 या उसके बाद का संस्करण।
 - Claude Code 2.1.301 या उसके बाद का संस्करण।
-- [Codex CLI](https://github.com/openai/codex) (`codex`, 0.172.0 के साथ टेस्ट किया गया), जो
+- [Codex CLI](https://github.com/openai/codex) (`codex`, 0.177.1 के साथ टेस्ट किया गया), जो
   Homebrew (`brew install --cask codex`) या npm (`npm install -g @openai/codex`) से install हो,
   Terminal window में आपके shell द्वारा सेट किए गए `PATH` पर हो, और `codex login` से ऐसे ChatGPT plan
   पर sign in हो जिसके Codex में voice शामिल है (Plus, Pro, Business, Enterprise या Education,
@@ -211,7 +212,8 @@ network पर devices खोज सकता है। voice line को यह
   काम करता रहता है, और उसके जवाब इंतज़ार करते हैं।
 - **जहाँ कोई organization Claude Code manage करता है**, वहाँ LiveBridge में कुछ नहीं बताता कि कोई
   permission prompt इंतज़ार कर रहा है, और कुछ managed settings mod को load होने नहीं देतीं।
-- **`/live`** के लिए session दोबारा खोलना पड़ सकता है, अगर वह mod load होने से पहले खुला था।
+- **`/live`** के लिए, mod install होने से पहले खुले session में `/reload-plugins` चलाना या session
+  दोबारा खोलना ज़रूरी है।
 - **Connect over TCP** TCP को प्राथमिकता देता है पर उसे ज़बरदस्ती नहीं करता, और call के दौरान कुछ
   नहीं दिखाता कि line ने कौन-सा transport लिया; debug mode उसे दर्ज करता है (`onTcp`)।
 - voice ने इंतज़ार कर रहा नतीजा कह दिया या नहीं, यह उसके शब्दों से आँका जाता है, सिर्फ़ अंग्रेज़ी और

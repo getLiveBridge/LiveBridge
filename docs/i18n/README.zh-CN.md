@@ -68,13 +68,13 @@ claude plugin install livebridge@livebridge
 
 没有 Homebrew？每个[发布版本](https://github.com/getLiveBridge/LiveBridge/releases/latest)都附有由 GitHub Actions 构建并出具证明的磁盘映像形式的应用（[通过磁盘映像安装](#通过磁盘映像安装)），你也可以自行构建（[从源码构建](#从源码构建)）。无论哪种方式，模组的安装方法都相同。
 
-如果在已经打开的会话中找不到 `/live`，请重新打开该会话（[原因](#已知限制)）。磁盘映像、从源码构建和权限见[安装](#安装)；其余内容见[更新应用](guide.zh-CN.md#更新应用)、[卸载](guide.zh-CN.md#卸载)和[使用](#使用)。
+如果在已经打开的会话中找不到 `/live`，请在其中运行 `/reload-plugins`，或重新打开该会话（[原因](#已知限制)）。磁盘映像、从源码构建和权限见[安装](#安装)；其余内容见[更新应用](guide.zh-CN.md#更新应用)、[卸载](guide.zh-CN.md#卸载)和[使用](#使用)。
 
 ## 系统要求
 
 - Apple Silicon 上的 macOS 14 或更高版本。
 - Claude Code 2.1.301 或更高版本。
-- [Codex CLI](https://github.com/openai/codex)（`codex`，已在 0.172.0 上测试），通过
+- [Codex CLI](https://github.com/openai/codex)（`codex`，已在 0.177.1 上测试），通过
   Homebrew（`brew install --cask codex`）或 npm（`npm install -g @openai/codex`）安装，位于你的 shell 在终端窗口中设置的
   `PATH` 上，并已用 `codex login` 登录到其 Codex 包含语音的 ChatGPT 套餐（Plus、Pro、Business、Enterprise 或 Education，见 [OpenAI 的 Codex 定价](https://learn.chatgpt.com/docs/pricing)）。如果 LiveBridge 无法读取某个 codex 的
   `codex features list`，它会拒绝使用该 codex，因此其他版本可能要等 LiveBridge 更新后才能启动。
@@ -142,7 +142,7 @@ LiveBridge 只在你点击 **Install** 时更新自身和模组，从不自行�
 - **语音是一个语言模型，并不总是按指示行事。** 它有时说自己正在查看，却没有交出请求，于是什么也没到 Claude 那里：如果随后没有听到请求入队的短提示音，请再说一遍。它可能会把一些话说得像是你说的一样；Claude 只会把你自己被识别出的话当作请求，语音自己的话只作为引用的上下文送达。Claude 的答复重新打开线路时，它可能保持沉默；这时答复会发出提示音并等待。它可能不提 Claude 正在等待的问题或权限提示，所以你不在 Mac 旁时不要依赖它来告知。权限提示仍在 Claude Code 中等待，LiveBridge 从不代你回答。
 - **达到 ChatGPT 套餐的用量限额时**，语音会停止，直到限额重置。Claude Code 继续工作，它的答复会等待。
 - **在由组织管理 Claude Code 的环境中**，LiveBridge 不会告诉你有权限提示在等待，某些托管设置还会让模组无法加载。
-- **`/live`**：如果会话在模组加载之前就已打开，可能需要重新打开该会话。
+- **`/live`**：在安装模组之前就已打开的会话中，需要运行 `/reload-plugins` 或重新打开该会话。
 - **Connect over TCP** 优先使用 TCP，但不强制，而且通话期间没有任何地方显示线路实际走的是哪种传输方式；调试模式会记录它（`onTcp`）。
 - 语音是否已说出等待中的结果，是根据它的措辞判断的，目前只支持英语和俄语。完整列表还涉及非键入的提示、没有摘要模型的提供方，以及仍在旧版模组上的会话。
 

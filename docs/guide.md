@@ -106,8 +106,8 @@ the switch here asks.
 
 **Voice** holds what you hear during a call:
 
-- **Voice**: one of the realtime voices your codex offers, which codex lists when this tab
-  opens, or **Codex default**. It is heard from the next time the line opens.
+- **Voice**: the voice you hear is the one chosen in ChatGPT's voice settings for the account
+  codex is signed in with; LiveBridge does not choose it (codex 0.174.0 and later).
 - **Prompt** (empty by default): your own instructions for the voice, such as "Speak with me in
   Spanish", up to 2,000 characters. They are added after LiveBridge's own rules for the voice,
   which win where the two disagree, and apply from the next time the line opens.

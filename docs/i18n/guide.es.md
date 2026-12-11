@@ -111,8 +111,8 @@ depuración:
 
 **Voice** reúne lo que oyes durante una llamada:
 
-- **Voice**: una de las voces en tiempo real que ofrece tu codex, que codex enumera al abrir esta
-  pestaña, o **Codex default**. Se oye a partir de la próxima vez que se abre la línea.
+- **Voice**: la voz que oyes es la elegida en los ajustes de voz de ChatGPT para la cuenta con la
+  que codex ha iniciado sesión; LiveBridge no la elige (codex 0.174.0 y posteriores).
 - **Prompt** (vacío por defecto): tus propias instrucciones para la voz, como "Háblame en español",
   hasta 2000 caracteres. Se añaden después de las reglas propias de LiveBridge para la voz, que
   prevalecen donde ambas discrepan, y se aplican a partir de la próxima vez que se abre la línea.

@@ -59,17 +59,11 @@ struct SettingsView: View {
   private var voiceTab: some View {
     Form {
       Section("Voice") {
-        Picker("Voice", selection: setting(\.voice)) {
-          Text("Codex default").tag(String?.none)
-          ForEach(choices, id: \.self) { Text($0.capitalized).tag(String?.some($0)) }
-        }
-        .disabled(model.voices == .loading)
-        listing
-        if let note = model.voiceNote {
-          Text(note).font(.caption).foregroundStyle(.secondary)
-        }
-        Text("A new voice is heard from the next time the voice line opens.")
-          .font(.caption).foregroundStyle(.secondary)
+        Text(
+          "The voice you hear is the one chosen in ChatGPT's voice settings, for the account "
+            + "codex is signed in with."
+        )
+        .font(.caption).foregroundStyle(.secondary)
       }
       Section("Prompt") {
         TextField(
@@ -95,7 +89,6 @@ struct SettingsView: View {
       }
     }
     .formStyle(.grouped)
-    .onAppear { model.listVoices() }
   }
 
   private var lineTab: some View {
@@ -338,34 +331,6 @@ struct SettingsView: View {
   private func warning(_ text: String) -> some View {
     Label(text, systemImage: "exclamationmark.triangle.fill")
       .font(.caption).symbolRenderingMode(.multicolor)
-  }
-
-  /// codex's voices; until they are listed, the choice already made, so the picker shows it.
-  private var choices: [String] {
-    if case .loaded(let voices) = model.voices { return voices }
-    return model.settings.current.voice.map { [$0] } ?? []
-  }
-
-  @ViewBuilder private var listing: some View {
-    switch model.voices {
-    case .idle, .loaded: EmptyView()
-    case .loading:
-      HStack(spacing: 6) {
-        ProgressView().controlSize(.small)
-        Text("Asking codex for its voices…").font(.caption).foregroundStyle(.secondary)
-      }
-    case .failed(let problem):
-      VStack(alignment: .leading, spacing: 6) {
-        Label(problem, systemImage: "exclamationmark.triangle.fill")
-          .font(.caption).symbolRenderingMode(.multicolor)
-        Text(
-          model.settings.current.voice.map { "The line keeps \($0.capitalized)." }
-            ?? "The line keeps codex's default voice."
-        )
-        .font(.caption).foregroundStyle(.secondary)
-        Button("Try Again") { model.listVoices() }
-      }
-    }
   }
 }
 

@@ -9,7 +9,7 @@ struct SettingsStoreTests {
   @Test func defaultsUntilChanged() throws {
     let file = try temporaryDirectory().appending(path: "settings.json")
     let store = SettingsStore(file: file)
-    #expect(store.current == Settings(voice: nil, notifyResults: true))
+    #expect(store.current == Settings())
     #expect(store.current.prompt == "")
   }
 
@@ -97,9 +97,9 @@ struct SettingsStoreTests {
   @Test func aBadStoredValueGetsHaiku() throws {
     #expect(try decoded(#"{"summaryModel":"x;rm -rf"}"#).summaryModel == "claude-haiku-5-5")
     #expect(try decoded(#"{"summaryModel":"claude-opus-5-5"}"#).summaryModel == "claude-opus-5-5")
-    let notText = try decoded(#"{"voice":"marin","summaryModel":5}"#)
+    let notText = try decoded(#"{"prompt":"Hi.","summaryModel":5}"#)
     #expect(notText.summaryModel == "claude-haiku-5-5")
-    #expect(notText.voice == "marin")
+    #expect(notText.prompt == "Hi.")
   }
 
   @Test func theLineKeepsTodaysTimersByDefault() {
@@ -127,9 +127,8 @@ struct SettingsStoreTests {
   /// settings are kept: the next change writes them back instead of the defaults.
   @Test func aWrongTypedSettingKeepsTheRest() throws {
     let settings = try decoded(
-      #"{"voice":"cedar","prompt":"Speak with me in Spanish.","silenceSeconds":7.5,"#
+      #"{"prompt":"Speak with me in Spanish.","silenceSeconds":7.5,"#
         + #""noiseSeconds":"20","notifyResults":"no"}"#)
-    #expect(settings.voice == "cedar")
     #expect(settings.prompt == "Speak with me in Spanish.")
     #expect(settings.timeouts == Settings().timeouts)
     #expect(settings.notifyResults)
@@ -138,17 +137,14 @@ struct SettingsStoreTests {
   @Test func changesAreKeptAcrossRestarts() throws {
     let file = try temporaryDirectory().appending(path: "settings.json")
     SettingsStore(file: file).update {
-      $0.voice = "cedar"
       $0.notifyResults = false
       $0.prompt = "Speak with me in Spanish."
     }
     #expect(
       SettingsStore(file: file).current
-        == Settings(
-          voice: "cedar", notifyResults: false,
-          prompt: "Speak with me in Spanish."))
-    SettingsStore(file: file).update { $0.voice = nil }
-    #expect(SettingsStore(file: file).current.voice == nil)
+        == Settings(notifyResults: false, prompt: "Speak with me in Spanish."))
+    SettingsStore(file: file).update { $0.prompt = "" }
+    #expect(SettingsStore(file: file).current.prompt == "")
   }
 
   /// A launch reads the settings and writes nothing: every saved value is there the next time
@@ -156,7 +152,6 @@ struct SettingsStoreTests {
   @Test func aLaunchWritesNothing() throws {
     let file = try temporaryDirectory().appending(path: "settings.json")
     SettingsStore(file: file).update {
-      $0.voice = "cedar"
       $0.notifyResults = false
       $0.prompt = "Speak with me in Spanish."
     }
@@ -173,13 +168,22 @@ struct SettingsStoreTests {
     let file = try temporaryDirectory().appending(path: "settings.json")
     try Data("not json".utf8).write(to: file)
     #expect(SettingsStore(file: file).current == Settings())
-    try Data(#"{"voice":"marin"}"#.utf8).write(to: file)
-    #expect(
-      SettingsStore(file: file).current
-        == Settings(voice: "marin", notifyResults: true))
+    try Data(#"{"notifyResults":false}"#.utf8).write(to: file)
+    #expect(SettingsStore(file: file).current == Settings(notifyResults: false))
     try Data(#"{"voice":"marin","model":"gpt-realtime-example","prompt":"Hi."}"#.utf8)
       .write(to: file)
-    #expect(SettingsStore(file: file).current == Settings(voice: "marin", prompt: "Hi."))
+    #expect(SettingsStore(file: file).current == Settings(prompt: "Hi."))
+  }
+
+  /// codex 0.174.0 takes the voice from the ChatGPT account's voice settings, so a voice an
+  /// earlier build saved is read past and gone from the file after the next change.
+  @Test func aSavedVoiceIsDropped() throws {
+    let file = try temporaryDirectory().appending(path: "settings.json")
+    try Data(#"{"voice":"marin","prompt":"Hi."}"#.utf8).write(to: file)
+    SettingsStore(file: file).update { $0.notifyResults = false }
+    let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+    #expect(saved?["voice"] == nil)
+    #expect(saved?["prompt"] as? String == "Hi.")
   }
 
   /// A file from before the update setting reads with it unset, which leaves the choice to the
@@ -201,7 +205,7 @@ struct SettingsStoreTests {
         + #""checkUpdatesAutomatically":false,"silenceSeconds":7,"firstWordSeconds":8,"#
         + #""noiseSeconds":9}"#)
     var expected = Settings(
-      voice: "marin", pauseSyncWhileStopped: true, loadContextOnFirstCall: false,
+      pauseSyncWhileStopped: true, loadContextOnFirstCall: false,
       notifyResults: false, confirmHandoffs: false, prompt: "Hi.", connectsOverTCP: true,
       checkUpdatesAutomatically: false)
     expected.silenceSeconds = 7
@@ -221,12 +225,12 @@ struct SettingsStoreTests {
     let store = SettingsStore(file: nil)
     let changed = Flag()
     withObservationTracking {
-      _ = store.current.voice
+      _ = store.current.prompt
     } onChange: {
       changed.set()
     }
-    store.update { $0.voice = "cedar" }
-    #expect(changed.isSet && store.current.voice == "cedar")
+    store.update { $0.prompt = "Hi." }
+    #expect(changed.isSet && store.current.prompt == "Hi.")
   }
 }
 
@@ -234,29 +238,4 @@ final class Flag: Sendable {
   private let state = OSAllocatedUnfairLock(initialState: false)
   var isSet: Bool { state.withLock { $0 } }
   func set() { state.withLock { $0 = true } }
-}
-
-@Suite(.timeLimit(.minutes(1)))
-struct VoicesTests {
-  /// codex 0.166.0's reply to `thread/realtime/listVoices` (probed): the app's sessions are V3.
-  static let reply: JSONValue = [
-    "voices": [
-      "v1": ["juniper", "maple", "cove"], "v2": ["alloy", "marin", "cedar"],
-      "v3": ["juniper", "maple", "cove", "aube", "viola"], "defaultV1": "cove",
-      "defaultV2": "marin",
-    ]
-  ]
-
-  @Test func listsTheV3Voices() async throws {
-    let rpc = try FakeRPC()
-    await rpc.set("thread/realtime/listVoices", [Self.reply])
-    #expect(try await Voices.list(client: rpc) == ["juniper", "maple", "cove", "aube", "viola"])
-    #expect(await rpc.params("thread/realtime/listVoices") == [[:]])
-  }
-
-  @Test func aReplyWithoutV3VoicesIsAProblem() async throws {
-    let rpc = try FakeRPC()
-    await rpc.set("thread/realtime/listVoices", [["voices": ["v1": ["cove"]]]])
-    await #expect(throws: CodexProblem.self) { try await Voices.list(client: rpc) }
-  }
 }

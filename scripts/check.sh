@@ -22,6 +22,8 @@ sh scripts/tests/install-skill.test.sh
 sh scripts/tests/directory.test.sh
 # CI skips its long check only for a change that is documents alone.
 sh scripts/tests/ci-documents-only.test.sh
+# The weekly codex check knows every method the app calls and fails a schema that drops one.
+sh scripts/tests/codex-watch.test.sh
 # The audio page's pure modules (voice detection, pre-roll and catch-up).
 node --test 'app/Tests/AudioJSTests/*.test.mjs'
 

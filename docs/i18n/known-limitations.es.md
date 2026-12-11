@@ -84,8 +84,13 @@ ajustes que se nombran aquí.
 - Una sesión que sigue con un mod anterior a esta versión, hasta que se reinicie, no se sincroniza:
   carga un resumen como una sesión a la que le faltan turnos, y ninguna pausa rechaza sus líneas
   ([qué más cambia](../../CHANGELOG.md)).
-- Una sesión de Claude Code que ya estaba abierta antes de que se cargara el mod puede necesitar
-  reabrirse para que `/live` funcione en ella.
+- En una sesión de Claude Code que ya estaba abierta cuando se instaló el mod, `/live` funciona
+  solo tras `/reload-plugins` en esa sesión, o tras reabrirla.
+- Cuando Claude Code se reinicia a sí mismo, como hace `/tui`, una sesión en la que se escribió
+  `/live` sale de LiveBridge y vuelve sin él: escribe `/live` en ella de nuevo. Claude Code termina
+  una sesión de la misma forma cuando sales con Ctrl+C, así que el mod no puede distinguir un
+  reinicio de una salida, y al salir debe desconectarse y borrar lo que guardaba de la sesión
+  ([SECURITY.md](../../SECURITY.md)).
 - En la aplicación de escritorio de Claude, `/live` escrito en una sesión cuyo proceso de Claude Code
   aún no ha arrancado (una sesión nueva o recién reabierta) puede mostrar "/live isn't a command
   here." El comando se ejecuta igualmente. La aplicación de escritorio obtiene los comandos de esa

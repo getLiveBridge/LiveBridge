@@ -127,15 +127,15 @@ the app as a disk image, built and attested by GitHub Actions
 ([From the disk image](#from-the-disk-image)), or build it yourself
 ([From source](#from-source)). The mod is installed the same way whichever you choose.
 
-If `/live` is not found in a session that was already open, reopen the session
-([why](#known-limitations)). [Install](#install) covers the disk image, building from source and
+If `/live` is not found in a session that was already open, run `/reload-plugins` in it, or
+reopen the session ([why](#known-limitations)). [Install](#install) covers the disk image, building from source and
 permissions; [Updating](docs/guide.md#updating), [Uninstall](docs/guide.md#uninstall) and [Use](#use) cover the rest.
 
 ## Requirements
 
 - macOS 14 or later on Apple Silicon.
 - Claude Code 2.1.301 or later.
-- [Codex CLI](https://github.com/openai/codex) (`codex`, tested with 0.172.0), installed with
+- [Codex CLI](https://github.com/openai/codex) (`codex`, tested with 0.177.1), installed with
   Homebrew (`brew install --cask codex`) or npm (`npm install -g @openai/codex`), on the `PATH`
   your shell sets in a Terminal window, and signed in with `codex login` to a ChatGPT plan whose
   Codex includes voice (Plus, Pro, Business, Enterprise or Education, per
@@ -241,7 +241,8 @@ each measured item. In short:
   working, and its answers wait.
 - **Where an organization manages Claude Code**, nothing in LiveBridge tells you that a permission
   prompt is waiting, and some managed settings keep the mod from loading.
-- **`/live`** may need the session reopened if the session was open before the mod loaded.
+- **`/live`** needs `/reload-plugins`, or the session reopened, in a session that was open before
+  the mod was installed.
 - **Connect over TCP** prefers TCP but does not force it, and nothing shows during a call which
   transport a line took; debug mode records it (`onTcp`).
 - Whether the voice has said a waiting result is judged by its words, in English and Russian only.

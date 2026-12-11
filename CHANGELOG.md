@@ -14,6 +14,16 @@ All notable changes to this project are listed here. The format follows
   join a session. Each release also puts the skill alone, as the text-only plugin
   `livebridge-setup`, on the `directory` branch.
 
+### Changed
+
+- Tested with codex 0.177.1; the README's Requirements name it.
+
+### Removed
+
+- Settings' voice picker. Since codex 0.174.0 the voice is the one chosen in ChatGPT's voice
+  settings for the account codex is signed in with, and codex ignored the voice LiveBridge sent.
+  Settings now says so, and a voice saved earlier is dropped from the settings file.
+
 ## [0.6.8]
 
 ### Fixed

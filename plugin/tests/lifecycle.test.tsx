@@ -30,7 +30,7 @@ test('joinSaysItSyncs', async ($, on) => {
   expect(world.take('join')).toEqual([{ sessionId: ID, title: 'Example session', owner: true, syncs: true, writesSummaries: true }])
 })
 
-/** Disabling the mod ends no session, so its key stays: enabled again, the snapshot is all there is. */
+/** Before Claude Code 2.1.333 disabling the mod ended no session: enabled again, the snapshot is all there is. */
 test('aTurnWhileTheModWasOffIsAGap', async ($, on) => {
   const world = fakeWorld(on)
   await $.session.start(START)
@@ -267,6 +267,22 @@ test('offLeaves', async ($, on) => {
   expect(world.take('leave')).toEqual([{ sessionId: ID }])
   await world.clock.advance(3000)
   expect(world.take('next')).toEqual([])
+})
+
+/**
+ * An end leaves and deletes the session's key, snapshot and all (SECURITY.md): `/exit`, and `other`,
+ * which is a quit by Ctrl+C or a signal and Claude Code restarting itself (`/tui`) alike.
+ */
+test('anEndLeavesAndDeletesTheJoin', async ($, on) => {
+  const world = fakeWorld(on)
+  for (const reason of ['prompt_input_exit', 'other'] as const) {
+    await $.session.start(START)
+    await $.command.run({ ...LIVE, args: '' })
+    world.take('leave')
+    await $.session.end({ reason, sessionId: ID, resume: { id: ID } as never })
+    expect(world.take('leave')).toEqual([{ sessionId: ID }])
+    expect(world.stored.has(`joined:${ID}`)).toBe(false)
+  }
 })
 
 test('aHalfWrittenRecordDoesNotBreakTheJoin', async ($, on) => {
