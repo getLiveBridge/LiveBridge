@@ -687,8 +687,8 @@ only if it is still the one it bound.
 - **No session joined:** Start is disabled in the menu. From the band or the socket, Start
   does nothing but report "No Claude Code session has joined: run /live in a session, then
   start."; the sentence goes when a session joins. The last session leaving (`/live off`, the
-  session's `/exit`, the menu's ×, or no poll for 5 s, as when it quits with Ctrl+C) stops a call
-  that is on, a Start still launching codex included, as Stop does, and reports the same sentence. Any session that leaves
+  session closing, the menu's ×, or no poll for 5 s) stops a call that is on, a Start still
+  launching codex included, as Stop does, and reports the same sentence. Any session that leaves
   takes its waiting question, its approval notice and its question's route with it; the lines stay
   recorded.
 - **Codex missing or signed out:** Start reports why in one sentence, in the menu and the

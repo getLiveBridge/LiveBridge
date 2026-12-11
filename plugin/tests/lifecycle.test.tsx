@@ -269,40 +269,20 @@ test('offLeaves', async ($, on) => {
   expect(world.take('next')).toEqual([])
 })
 
-/** Claude Code restarting itself (`/tui`) ends the session with `other` and starts it again. */
-test('aSelfRestartKeepsTheJoin', async ($, on) => {
+/**
+ * An end leaves and deletes the session's key, snapshot and all (SECURITY.md): `/exit`, and `other`,
+ * which is a quit by Ctrl+C or a signal and Claude Code restarting itself (`/tui`) alike.
+ */
+test('anEndLeavesAndDeletesTheJoin', async ($, on) => {
   const world = fakeWorld(on)
-  await $.session.start(START)
-  await $.command.run({ ...LIVE, args: '' })
-  world.take('join')
-  await $.session.end({ reason: 'other', sessionId: ID, resume: { id: ID } as never })
-  expect(world.take('leave')).toEqual([])
-  await $.session.start(START)
-  await world.clock.advance(1000)
-  expect(world.take('join').map(body => body?.sessionId)).toEqual([ID])
-  expect(world.take('next')).toHaveLength(1)
-})
-
-/** A quit by Ctrl+C ends the session with `other` too; resumed much later, it does not join. */
-test('aSessionResumedLongAfterItEndedDoesNotJoin', async ($, on) => {
-  const world = fakeWorld(on)
-  await $.session.start(START)
-  await $.command.run({ ...LIVE, args: '' })
-  world.take('join')
-  await $.session.end({ reason: 'other', sessionId: ID, resume: { id: ID } as never })
-  await world.clock.advance(60_000)
-  await $.session.start(START)
-  expect(world.take('join')).toEqual([])
-  expect(world.stored.has(`joined:${ID}`)).toBe(false)
-})
-
-test('anExitLeaves', async ($, on) => {
-  const world = fakeWorld(on)
-  await $.session.start(START)
-  await $.command.run({ ...LIVE, args: '' })
-  await $.session.end({ reason: 'prompt_input_exit', sessionId: ID, resume: { id: ID } as never })
-  expect(world.take('leave')).toEqual([{ sessionId: ID }])
-  expect(world.stored.has(`joined:${ID}`)).toBe(false)
+  for (const reason of ['prompt_input_exit', 'other'] as const) {
+    await $.session.start(START)
+    await $.command.run({ ...LIVE, args: '' })
+    world.take('leave')
+    await $.session.end({ reason, sessionId: ID, resume: { id: ID } as never })
+    expect(world.take('leave')).toEqual([{ sessionId: ID }])
+    expect(world.stored.has(`joined:${ID}`)).toBe(false)
+  }
 })
 
 test('aHalfWrittenRecordDoesNotBreakTheJoin', async ($, on) => {

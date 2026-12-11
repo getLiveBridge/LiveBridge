@@ -26,12 +26,6 @@ const OPEN_APP = 'Open LiveBridge from the menu bar.'
 const UNDRAWN_MS = 3_000
 /** How long a hook waits for its posts to the app before it lets the engine go on. */
 const HOOK_HOLD_MS = 200
-/**
- * How soon a session that ended with `other` must start again for its join to resume. Claude Code
- * restarting itself (`/tui`) starts it again within a second; a quit by Ctrl+C, a signal or a done
- * `-p` run ends with `other` too, and such a session resumed later does not join by itself.
- */
-const RESTART_MS = 30_000
 const LOST_ANSWER = 'LiveBridge did not get the last answer, so the voice will not say it; it is in this session.'
 const NO_SUMMARY = 'LiveBridge could not summarise this session; the voice has no new context.'
 const REMOVED_NOTE = 'Removed from LiveBridge. /live joins again.'
@@ -95,12 +89,12 @@ async function writeBand($: EngineInterface, change: (now: Band | null) => Band 
  * Keeps the tracker and the gap for a reload. A store that fails costs nothing else: what goes to
  * the app matters more, and a hook past its `next` would have its `.catch` run the event again.
  */
-async function save($: EngineInterface, endedAt?: number): Promise<void> {
+async function save($: EngineInterface): Promise<void> {
   // The count first: a `/live off` during it deletes the key, which this must not write back.
   const sessionTurns = await turnCount($)
   if (!link?.session) return
   const key = joinedKey(link.session.sessionId)
-  await $.store.set(key, { ...tracker.snapshot(), hasGap: link?.hasGap, sessionTurns, endedAt }).catch(() => {})
+  await $.store.set(key, { ...tracker.snapshot(), hasGap: link?.hasGap, sessionTurns }).catch(() => {})
 }
 
 /** A turn did not reach the app, which the next join says. No summary from before it covers it. */
@@ -238,12 +232,6 @@ async function turnOff($: EngineInterface): Promise<void> {
   await link?.leave()
   if (joined) await $.store.delete(joinedKey(joined.sessionId))
   await setBand($, null)
-}
-
-/** Stops the poll and keeps the join, marked with when the session ended (`RESTART_MS`). */
-async function suspend($: EngineInterface): Promise<void> {
-  link?.stop()
-  await save($, await $.clock.now())
 }
 
 /**
@@ -554,15 +542,8 @@ export const register: Register = on => {
       socketPath: socketPath(home, await $.env.get('CFFIXED_USER_HOME')),
       appPath: '/Applications/LiveBridge.app',
     })
-    // A hot reload runs this again with the module's variables gone; the store kept the join, and
-    // so did a restart, unless the session ended longer ago than one takes.
-    const key = joinedKey(await $.session.id())
-    let saved = await $.store.get(key)
-    const { endedAt } = (saved ?? {}) as { endedAt?: number }
-    if (endedAt !== undefined && (await $.clock.now()) - endedAt > RESTART_MS) {
-      await $.store.delete(key)
-      saved = undefined
-    }
+    // A hot reload runs this again with the module's variables gone; the store kept the join.
+    const saved = await $.store.get(joinedKey(await $.session.id()))
     if (saved !== undefined) {
       tracker = new TurnTracker(saved as TurnSnapshot)
       // A snapshot from before sync says nothing: none of its turns reached the app. More turns than
@@ -729,10 +710,10 @@ export const register: Register = on => {
 
   on('session.end', async ($, e, next) => {
     // After /clear the session goes on under a new id: the next poll leaves the old one and joins.
-    // On `other` it may start again at once (a restart): it stops polling and keeps the join, and
-    // if it does not come back, the app lets it go when its polls stop.
-    if (e.reason === 'other') await serial(() => suspend($))
-    else if (e.reason !== 'clear') await serial(() => turnOff($))
+    // Any other end leaves and deletes the key (SECURITY.md). `other` is a quit by Ctrl+C or a
+    // signal as well as Claude Code restarting itself (`/tui`), which the mod cannot tell apart, so
+    // a restart leaves too and `/live` joins again (docs/known-limitations.md).
+    if (e.reason !== 'clear') await serial(() => turnOff($))
     return next(e)
   })
 
