@@ -90,8 +90,8 @@ les réglages nommés ici.
 - Une session encore sur un mod antérieur à cette version, jusqu'à son redémarrage, n'est pas
   synchronisée : elle charge un résumé comme une session à laquelle il manque des tours, et aucune
   pause ne refuse ses lignes ([ce qui change d'autre](../../CHANGELOG.md)).
-- Une session Claude Code déjà ouverte avant le chargement du mod peut devoir être rouverte pour
-  que `/live` y fonctionne.
+- Dans une session Claude Code déjà ouverte quand le mod a été installé, `/live` ne fonctionne
+  qu'après `/reload-plugins` dans cette session, ou après l'avoir rouverte.
 - Dans l'application de bureau Claude, `/live` saisi dans une session dont le processus Claude
   Code n'a pas encore démarré (une nouvelle session, ou une session à peine rouverte) peut
   afficher « /live isn't a command here. ». La commande s'exécute quand même. L'application de

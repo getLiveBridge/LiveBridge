@@ -80,8 +80,8 @@ LiveBridge क्या नहीं करता, या केवल आंश
 - जो session अब भी इस release से पहले के mod पर है, वह restart होने तक sync नहीं होता: वह turns छूटे
   session की तरह सारांश load करता है, और कोई pause उसकी पंक्तियों को अस्वीकार नहीं करता ([और क्या
   अलग है](../../CHANGELOG.md))।
-- जो Claude Code session mod के load होने से पहले ही खुला था, उसमें `/live` चलने से पहले उसे दोबारा
-  खोलना पड़ सकता है।
+- जो Claude Code session mod install होने के समय पहले से खुला था, उसमें `/live` तभी चलता है जब उस
+  session में `/reload-plugins` चलाया जाए, या session दोबारा खोला जाए।
 - Claude desktop app में, ऐसे session में टाइप किया गया `/live` जिसका Claude Code process अभी शुरू
   नहीं हुआ है (नया session, या अभी-अभी दोबारा खोला गया), "/live isn't a command here." दिखा सकता है।
   Command फिर भी चलता है। Desktop ऐसे session के commands की सूची एक ऐसी जाँच से बनाता है जो hooks

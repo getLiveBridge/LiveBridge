@@ -103,8 +103,8 @@ fournit l'application sous forme d'image disque, compilée et attestée par GitH
 ([Depuis l'image disque](#depuis-limage-disque)), ou compilez-la vous-même
 ([Depuis les sources](#depuis-les-sources)). Le mod s'installe de la même manière dans tous les cas.
 
-Si `/live` est introuvable dans une session déjà ouverte, rouvrez la session
-([pourquoi](#limitations-connues)). [Installation](#installation) couvre l'image disque, la
+Si `/live` est introuvable dans une session déjà ouverte, lancez-y `/reload-plugins`, ou rouvrez
+la session ([pourquoi](#limitations-connues)). [Installation](#installation) couvre l'image disque, la
 compilation depuis les sources et les autorisations ; [Mises à jour](guide.fr.md#mises-à-jour),
 [Désinstallation](guide.fr.md#désinstallation) et [Utilisation](#utilisation) couvrent le reste.
 
@@ -228,7 +228,8 @@ derrière chaque point mesuré. En bref :
   réinitialisation de la limite. Claude Code continue de travailler, et ses réponses attendent.
 - **Là où une organisation gère Claude Code**, rien dans LiveBridge ne vous dit qu'une demande
   d'autorisation attend, et certains réglages gérés empêchent le mod de se charger.
-- **`/live`** peut exiger de rouvrir la session si elle était ouverte avant le chargement du mod.
+- **`/live`** demande `/reload-plugins`, ou de rouvrir la session, dans une session ouverte avant
+  l'installation du mod.
 - **Connect over TCP** préfère TCP sans l'imposer, et rien ne montre pendant l'appel quel transport
   une ligne a pris ; le mode débogage l'enregistre (`onTcp`).
 - Savoir si la voix a dit un résultat en attente se juge à ses mots, en anglais et en russe

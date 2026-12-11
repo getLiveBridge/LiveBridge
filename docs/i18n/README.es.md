@@ -98,8 +98,8 @@ la aplicación como imagen de disco, compilada y atestada por GitHub Actions
 ([Desde la imagen de disco](#desde-la-imagen-de-disco)), o compílala tú mismo
 ([Desde el código fuente](#desde-el-código-fuente)). El mod se instala igual en cualquier caso.
 
-Si `/live` no se encuentra en una sesión que ya estaba abierta, vuelve a abrir la sesión
-([por qué](#limitaciones-conocidas)). [Instalación](#instalación) cubre la imagen de disco, la
+Si `/live` no se encuentra en una sesión que ya estaba abierta, ejecuta `/reload-plugins` en
+ella o vuelve a abrir la sesión ([por qué](#limitaciones-conocidas)). [Instalación](#instalación) cubre la imagen de disco, la
 compilación desde el código fuente y los permisos; [Actualización](guide.es.md#actualización),
 [Desinstalación](guide.es.md#desinstalación) y [Uso](#uso) cubren el resto.
 
@@ -218,7 +218,8 @@ cada punto medido. En resumen:
   reinicia. Claude Code sigue trabajando, y sus respuestas esperan.
 - **Donde una organización gestiona Claude Code**, nada en LiveBridge te avisa de que espera una
   solicitud de permiso, y algunos ajustes gestionados impiden que el mod se cargue.
-- **`/live`** puede requerir reabrir la sesión si estaba abierta antes de que se cargara el mod.
+- **`/live`** necesita `/reload-plugins`, o reabrir la sesión, en una sesión que estaba abierta
+  antes de instalar el mod.
 - **Connect over TCP** prefiere TCP pero no lo fuerza, y nada muestra durante la llamada qué
   transporte tomó una línea; el modo de depuración lo registra (`onTcp`).
 - Si la voz ya dijo un resultado en espera se juzga por sus palabras, solo en inglés y ruso. La lista
