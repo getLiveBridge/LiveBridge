@@ -97,7 +97,7 @@ public struct Settings: Codable, Sendable, Equatable {
 
 /// The settings: the one copy the app has, read where each is needed and written on each
 /// change. Observable, so the Settings window follows it; safe from any thread, as the line
-/// reads the voice and the prompt each time it opens.
+/// reads the prompt each time it opens.
 public final class SettingsStore: Sendable, Observable {
   private let file: URL?
   private let state: OSAllocatedUnfairLock<Settings>
