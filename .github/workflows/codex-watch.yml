@@ -1,7 +1,7 @@
 # Once a week, checks the latest codex on npm against what LiveBridge needs of it, and opens one
 # issue for a release the README's "tested with" line does not name yet: "breaks" with what failed,
 # or "passes" with what is left before the README names it. A release with an open issue of its own
-is skipped.
+# is skipped.
 # scripts/codex-watch.sh does the check: it launches codex as the app does, signed out, and checks
 # the app-server's experimental JSON schema for every method, key and value the app sends or reads.
 #
