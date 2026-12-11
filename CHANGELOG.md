@@ -12,6 +12,12 @@ All notable changes to this project are listed here. The format follows
   settings for the account codex is signed in with, and codex ignored the voice LiveBridge sent.
   Settings now says so, and a voice saved earlier is dropped from the settings file.
 
+### Fixed
+
+- A joined session stays joined when Claude Code restarts itself, as on `/tui` (Claude Code
+  2.1.333 and later). Before, the restart made it leave LiveBridge, and it came back not joined.
+  A session that quits with Ctrl+C now leaves when its polls stop, within 5 s, instead of at once.
+
 ## [0.6.8]
 
 ### Fixed
