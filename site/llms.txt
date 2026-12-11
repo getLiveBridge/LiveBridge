@@ -1,0 +1,14 @@
+# LiveBridge
+
+> LiveBridge is a free, open-source macOS menu bar app for talking to Claude Code by voice: GPT-Live holds the conversation on your ChatGPT plan, and your open Claude Code session does the work.
+
+It needs macOS 14 or later on Apple Silicon, Claude Code and OpenAI's codex CLI signed in to a ChatGPT plan whose Codex includes voice; there is no API key. It is unofficial: not affiliated with, endorsed by or supported by Anthropic or OpenAI. A coding agent with a shell on the Mac can install it by following the install skill below.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/README.md): what it is, requirements, install, how it compares, FAQ
+- [Install skill](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/skills/livebridge-setup/SKILL.md): step-by-step setup for a coding agent, in the Agent Skills format
+- [Guide](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/docs/guide.md): every command, setting and billing rule, updating and uninstalling
+- [Known limitations](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/docs/known-limitations.md): what it does not do, with the record behind each measured item
+- [Privacy](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/docs/privacy.md): what reaches OpenAI and GitHub, and what stays on the Mac
+- [Security policy and threat model](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/SECURITY.md): the one control against unwanted actions, and what an update checks

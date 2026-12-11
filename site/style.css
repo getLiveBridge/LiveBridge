@@ -437,15 +437,6 @@ main > section.demo > .card-title {
   padding-top: 6px;
 }
 
-.substeps {
-  margin: 0 0 1em;
-  padding-left: 1.4em;
-}
-
-.substeps li + li {
-  margin-top: 6px;
-}
-
 .aside {
   font-size: 15px;
   color: var(--muted);

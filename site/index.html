@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LiveBridge: talk to Claude Code by voice</title>
-  <meta name="description" content="Talk a decision through with GPT-Live, and it hands your open Claude Code session a clear brief and tells you the result. Free, open source, on your ChatGPT plan, no telemetry. Unofficial; not affiliated with Anthropic or OpenAI.">
+  <title>LiveBridge: talk to Claude Code by voice on your Mac</title>
+  <meta name="description" content="Free, open-source macOS menu bar app for talking to Claude Code by voice: GPT-Live holds the conversation on your ChatGPT plan; Claude Code does the work.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#1f5d65">
   <link rel="canonical" href="https://getlivebridge.com/">
@@ -16,17 +16,32 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="LiveBridge">
   <meta property="og:url" content="https://getlivebridge.com/">
-  <meta property="og:title" content="LiveBridge: talk to Claude Code by voice">
-  <meta property="og:description" content="Talk a decision through with GPT-Live; it hands your Claude Code session a clear brief and tells you the result. Free, open source, no API key, no telemetry.">
+  <meta property="og:title" content="LiveBridge: talk to Claude Code by voice on your Mac">
+  <meta property="og:description" content="LiveBridge is a free, open-source macOS menu bar app for talking to Claude Code by voice: GPT-Live holds the conversation on your ChatGPT plan, and your open Claude Code session does the work.">
   <meta property="og:image" content="https://getlivebridge.com/assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta property="og:image:alt" content="The LiveBridge icon and the line: Talk to your Claude Code sessions out loud.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="LiveBridge: talk to Claude Code by voice">
-  <meta name="twitter:description" content="Talk a decision through with GPT-Live; it hands your Claude Code session a clear brief and tells you the result. Free, open source, no API key, no telemetry.">
+  <meta name="twitter:title" content="LiveBridge: talk to Claude Code by voice on your Mac">
+  <meta name="twitter:description" content="LiveBridge is a free, open-source macOS menu bar app for talking to Claude Code by voice: GPT-Live holds the conversation on your ChatGPT plan, and your open Claude Code session does the work.">
   <meta name="twitter:image" content="https://getlivebridge.com/assets/social-preview.png">
   <meta name="twitter:image:alt" content="The LiveBridge icon and the line: Talk to your Claude Code sessions out loud.">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "LiveBridge",
+    "description": "LiveBridge is a free, open-source macOS menu bar app for talking to Claude Code by voice: GPT-Live holds the conversation on your ChatGPT plan, and your open Claude Code session does the work.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS 14 or later on Apple Silicon",
+    "url": "https://getlivebridge.com/",
+    "downloadUrl": "https://github.com/getLiveBridge/LiveBridge/releases/latest/download/LiveBridge.dmg",
+    "license": "https://github.com/getLiveBridge/LiveBridge/blob/main/LICENSE",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -36,7 +51,7 @@
     <img class="hero-icon" src="assets/icon.png" width="112" height="112" alt="LiveBridge app icon: white bars standing on a bridge deck, on a teal tile">
     <h1>LiveBridge</h1>
     <p class="tagline">Talk to Claude Code out loud. A conversation, not dictation.</p>
-    <p class="lede">LiveBridge puts a GPT-Live voice on the line with your open Claude Code session, on your ChatGPT login, with no API key. Think out loud with it, cut in whenever you like, and when you have decided it hands Claude a clear brief. Claude works with its own model, tools and permission mode, and the voice tells you the result. You do not have to hold the line open while Claude works: its answer opens the line again. And you stop paying for silence: when the talk goes quiet, the line closes.</p>
+    <p class="lede">LiveBridge is a free, open-source macOS menu bar app for talking to Claude Code by voice: GPT-Live holds the conversation on your ChatGPT plan, and your open Claude Code session does the work. The voice comes through OpenAI’s Codex CLI on your ChatGPT login, with no API key. Think out loud with it, cut in whenever you like, and when you have decided it hands Claude your request. Claude works with its own model, tools and permission mode, and the voice tells you the result. You do not have to hold the line open while Claude works: its answer opens the line again. And you stop paying for silence: when the talk goes quiet, the line closes.</p>
     <div class="actions">
       <a class="button primary" href="https://github.com/getLiveBridge/LiveBridge/releases/latest/download/LiveBridge.dmg">
         <svg class="button-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -44,7 +59,7 @@
       </a>
       <a class="button secondary" href="https://github.com/getLiveBridge/LiveBridge">View on GitHub</a>
     </div>
-    <p class="platform">macOS 14+ · Apple Silicon</p>
+    <p class="platform">macOS 14+ · Apple Silicon · Version 1.0.0, tested with Claude Code version 2.1.341 and codex 0.177.1 on <time datetime="2026-12-11">11 December 2026</time></p>
   </div>
   <svg class="span" viewBox="0 0 1000 190" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
     <defs>
@@ -100,7 +115,7 @@
   </svg>
 </header>
 
-<p class="unofficial"><strong>Unofficial.</strong> Not affiliated with, endorsed by or supported by Anthropic or OpenAI. LiveBridge relies on codex’s experimental realtime API, which can change with any codex release.</p>
+<p class="unofficial"><strong>Unofficial.</strong> Not affiliated with, endorsed by or supported by Anthropic or OpenAI. LiveBridge relies on codex’s experimental realtime API, which can change with any codex release. Every week, CI checks the latest codex release against everything LiveBridge uses of it; a codex that answers in a shape LiveBridge does not understand stops the call with one sentence saying so, and Claude Code goes on working.</p>
 
 <main id="main">
 
@@ -117,11 +132,11 @@
     <dl class="highlights">
       <div>
         <dt>A conversation, not dictation</dt>
-        <dd>GPT-Live listens while it talks. Cut in at any moment and it stops and hears you out; think out loud and it can drop in a quick “mm-hmm”. It is told to answer in the language you speak. Claude Code’s own <code>/voice</code> and voice typing turn what you say into a prompt; this is someone to talk it over with first.</dd>
+        <dd>GPT-Live listens while it talks. Cut in at any moment and it stops and hears you out; think out loud and it can drop in a quick “mm-hmm”. It is told to answer in the language you speak. Claude Code’s own <code>/voice</code> turns what you say into a prompt; this is someone to talk it over with first. The README says <a href="https://github.com/getLiveBridge/LiveBridge#how-livebridge-compares">how LiveBridge compares</a>.</dd>
       </div>
       <div>
         <dt>Claude’s turns go to the work</dt>
-        <dd>Ask “what did you mean?” or “what is the risk with B?” and the voice is told to answer it from the conversation it shares with the session, so the question does not start a turn of Claude’s. Once you have decided, it hands Claude a brief, with what was said since the last request quoted after it; a question that needs the code still goes to Claude. When the voice lacks part of the session, the line asks for a short summary on the side, written by the model set in Settings (Haiku 5.5 by default) (while Pause sync is on, only when it has no summary).</dd>
+        <dd>Ask “what did you mean?” or “what is the risk with B?” and the voice is told to answer it from the conversation it shares with the session, so the question does not start a turn of Claude’s. Once you have decided, it hands Claude the request; a question that needs the code still goes to Claude. When the voice lacks part of the session, the line asks for a short summary on the side, written by the model set in Settings (Haiku 5.5 by default) (while Pause sync is on, only when it has no summary).</dd>
       </div>
       <div>
         <dt>Walk away while Claude works</dt>
@@ -133,15 +148,23 @@
       </div>
       <div>
         <dt>You stop paying for silence</dt>
-        <dd>OpenAI prices voice by the minute, and on its API silence counts too. So LiveBridge closes the line after a stretch of quiet (20 seconds unless you set it from 0 to 300 in Settings) and opens it again when you speak, with the conversation where you left it. Once the line has closed, voice detection runs on your Mac and no audio is sent until the line opens again. After a handoff the line waits up to 2 minutes for Claude’s answer, and the menu shows your minutes and your Codex and Claude usage. The README’s <a href="https://github.com/getLiveBridge/LiveBridge#billing-aware-by-design">Billing</a> section has the timings.</dd>
+        <dd>OpenAI prices voice by the minute, and on its API silence counts too. So LiveBridge closes the line after a stretch of quiet (20 seconds unless you set it from 0 to 300 in Settings) and opens it again when you speak, with the conversation where you left it. Once the line has closed, sound detection runs on your Mac and no audio is sent until a sound loud enough, your voice or a TV alike, opens the line again. After a handoff the line waits up to 2 minutes for Claude’s answer, and the menu shows your minutes and your Codex and Claude usage. The README’s <a href="https://github.com/getLiveBridge/LiveBridge#billing-aware-by-design">Billing</a> section has the timings.</dd>
       </div>
       <div>
         <dt>Free, open, no telemetry</dt>
-        <dd>Free and open source under the MIT license, and the voice runs on your ChatGPT plan: no API key and no separate bill. The app has no telemetry and no server of its own, and listens on no network port. Your voice, what you type in a joined session, and Claude’s answers and summaries go to OpenAI through your own codex while a line is open; Claude’s work goes to Anthropic through your own Claude Code. The app’s only traffic of its own is a usage read through your codex when you open the menu, and updates from GitHub, whose automatic check you can turn off. The README’s <a href="https://github.com/getLiveBridge/LiveBridge#privacy">Privacy</a> section lists every request.</dd>
+        <dd>Free and open source under the MIT license, and the voice runs on your ChatGPT plan: no API key and no separate bill. The app uses Apple’s frameworks alone and the mod has no npm dependencies. The app has no telemetry and no server of its own, and listens on no network port. Your voice, what you type in a joined session, and Claude’s answers and summaries go to OpenAI through your own codex while a line is open; Claude’s work goes to Anthropic through your own Claude Code. The app’s only traffic of its own is a usage read through your codex when you open the menu, and updates from GitHub, whose automatic check you can turn off. The README’s <a href="https://github.com/getLiveBridge/LiveBridge#privacy">Privacy</a> section lists every request.</dd>
       </div>
       <div>
         <dt>Every session, spoken or typed</dt>
         <dd>Join several sessions and pick the one to talk to from the menu; another session’s result that arrives while the line is closed chimes and waits until you next speak. Each Claude Code session has its own conversation with the voice, carried across Stop and Start. What you type in a joined session and Claude’s final answers go into it too, so you can switch between speaking and typing. None of it reaches OpenAI until a line opens, and a setting pauses this while the call is stopped.</dd>
+      </div>
+      <div>
+        <dt>Claude hears only your words</dt>
+        <dd>Whatever the voice says, Claude receives as the request only your own words as the microphone heard them. A handoff whose words you did not say, or one made while you are muted, is refused, and the voice is told nothing was handed off. The voice still decides when to hand off.</dd>
+      </div>
+      <div>
+        <dt>Checked updates and versions</dt>
+        <dd>An update installs only when you click Install, and only after GitHub’s build attestation for that release verifies and the app inside passes its bundle, version and signature checks. CI tests the mod on the oldest Claude Code LiveBridge supports, and checks each new codex release once a week.</dd>
       </div>
       <div>
         <dt>Your Claude keeps its permissions</dt>
@@ -174,6 +197,7 @@
 
   <section id="install" aria-labelledby="install-title">
     <h2 id="install-title">Install</h2>
+    <p class="requirements"><strong>With a coding agent:</strong> ask it to follow <a href="https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/skills/livebridge-setup/SKILL.md">LiveBridge’s install skill</a>. It checks your Mac, runs the steps below and tells you what is yours to do: sign in to codex, answer macOS’s dialogs and type <code>/live</code>. Or by hand:</p>
     <p class="requirements">You need macOS 14 or later on Apple Silicon, Claude Code 2.1.301 or later, and <a href="https://github.com/openai/codex">codex</a> signed in with <code>codex login</code> to a ChatGPT plan whose Codex includes voice. The <a href="https://github.com/getLiveBridge/LiveBridge#requirements">README</a> has the details.</p>
 
     <ol class="steps">
@@ -192,13 +216,7 @@
           <button class="copy" type="button" hidden>Copy</button>
         </div>
         <p>Then open it and drag LiveBridge to Applications.</p>
-        <p>Releases after 0.4.2 are signed with LiveBridge’s Developer ID and notarized by Apple. The first time you open one, macOS asks whether to open an app downloaded from the internet; click <strong>Open</strong>.</p>
-        <p>0.4.2 and earlier are not notarized, so macOS blocks them the first time you open them, however you installed them. To allow one:</p>
-        <ol class="substeps">
-          <li>Open LiveBridge once and close the warning.</li>
-          <li>Open <strong>System Settings</strong> › <strong>Privacy &amp; Security</strong>, scroll down to <strong>Security</strong>, and click <strong>Open Anyway</strong> next to the message about LiveBridge.</li>
-          <li>Confirm with <strong>Open</strong>, and enter your Mac password if asked.</li>
-        </ol>
+        <p>The app is signed with LiveBridge’s Developer ID and notarized by Apple. The first time you open it, macOS asks whether to open an app downloaded from the internet; click <strong>Open</strong>.</p>
         <p class="aside">Prefer to build it yourself? With Xcode and a Swift 6.0 toolchain, clone the repository and run <code>scripts/build-app.sh --release</code>. It builds the app, installs it in <code>/Applications</code> and opens it. See <a href="https://github.com/getLiveBridge/LiveBridge#install">Install</a> in the README, which also says how to uninstall.</p>
       </li>
       <li class="step">
@@ -218,7 +236,7 @@ claude plugin install livebridge@livebridge</code></pre>
           <button class="copy" type="button" hidden>Copy</button>
         </div>
         <p>Press <strong>Start</strong> in the band above the prompt, allow the microphone, and talk.</p>
-        <p class="aside">If <code>/live</code> is not found in a session that was already open, reopen the session. macOS may also ask whether LiveBridge may find devices on your local network; the voice line needs that permission too.</p>
+        <p class="aside">If <code>/live</code> is not found in a session that was already open, run <code>/reload-plugins</code> in it, or reopen the session. On macOS 15 and later, macOS also asks whether LiveBridge may find devices on your local network; the voice line needs that permission too.</p>
       </li>
     </ol>
   </section>
@@ -254,6 +272,8 @@ claude plugin install livebridge@livebridge</code></pre>
       <li><a href="https://github.com/getLiveBridge/LiveBridge/blob/main/LICENSE">License</a></li>
       <li><a href="https://github.com/getLiveBridge/LiveBridge/blob/main/SECURITY.md">Security</a></li>
       <li><a href="https://github.com/getLiveBridge/LiveBridge#readme">README</a></li>
+      <li><a href="https://github.com/getLiveBridge/LiveBridge#how-livebridge-compares">How it compares</a></li>
+      <li><a href="https://github.com/getLiveBridge/LiveBridge#faq">FAQ</a></li>
       <li><a href="https://github.com/getLiveBridge/LiveBridge#known-limitations">Known limitations</a></li>
     </ul>
   </nav>
