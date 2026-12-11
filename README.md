@@ -4,7 +4,7 @@
 
 <h1 align="center">LiveBridge</h1>
 
-<p align="center"><strong>Talk to an open Claude Code session by voice.</strong></p>
+<p align="center"><strong>LiveBridge is a free, open-source macOS menu bar app for talking to Claude Code by voice: GPT-Live holds the conversation on your ChatGPT plan, and your open Claude Code session does the work.</strong></p>
 
 <p align="center">For Claude Code users on an Apple Silicon Mac with a ChatGPT plan whose Codex includes voice.</p>
 
@@ -19,20 +19,21 @@
   <a href="https://getlivebridge.com">getlivebridge.com</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#install">Install</a> ·
+  <a href="#how-livebridge-compares">Compare</a> ·
+  <a href="#faq">FAQ</a> ·
   <a href="#use">Use</a> ·
   <a href="#billing-aware-by-design">Billing</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="#known-limitations">Limitations</a> ·
-  <a href="#roadmap-and-help-wanted">Help wanted</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
-LiveBridge is a macOS menu bar app that keeps a GPT-Live voice line ready through `codex app-server`
-on your ChatGPT login (no API key). The voice is the front desk: it chats, asks what you mean, and
+The app keeps a GPT-Live voice line ready through OpenAI's Codex CLI (`codex app-server`) on your
+ChatGPT login, with no API key. The voice is the front desk: it chats, asks what you mean, and
 hands real work to your Claude Code session through a small Claude Code mod, `livebridge`. Claude
 does the work with its own model, tools and permission mode, and the voice tells you the result.
-The voice also follows what you type in the session and what Claude
-answers, so you can switch between speaking and typing.
+The voice also follows what you type in the session and what Claude answers, so you can switch
+between speaking and typing.
 
 **A conversation, not dictation.** GPT-Live listens while it talks: cut in and it stops and hears you
 out, think out loud and it can drop in a quick "mm-hmm". **The line closes when the talk goes
@@ -44,11 +45,16 @@ the line, so it saves no minutes ([Billing](#billing-aware-by-design)).
 
 - **Claude's turns go to the work.** Ask "what did you mean?" or "what is the risk with B?" and
   the voice is told to answer it from the conversation it shares with the session, so the
-  question does not start a turn of Claude's. Once you have decided, it hands Claude a brief, with
-  what was said since the last request quoted after it; a question that needs the code still goes
-  to Claude. When the voice lacks part of the session, the line asks for a short summary on the
-  side, written by the model set in Settings (Haiku 5.5 by default) (while **Pause sync** is on,
-  only when it has no summary).
+  question does not start a turn of Claude's. Once you have decided, it hands Claude the request;
+  a question that needs the code still goes to Claude. When the voice lacks part of the session,
+  the line asks for a short summary on the side, written by the model set in Settings (Haiku 5.5
+  by default) (while **Pause sync** is on, only when it has no summary).
+- **The request is your own words.** Whatever the voice says, the request Claude receives is only
+  your own words as the microphone heard them. A handoff whose words you did not say, or one made
+  while you are muted, is refused, and the voice is told nothing was handed off. The voice's lines
+  go with the request as quoted context, which Claude is told to use only to resolve names and
+  ambiguity, and the voice decides when to hand off
+  ([SECURITY.md](SECURITY.md#what-the-microphone-can-do)).
 - **Walk away while Claude works.** Claude's answer to your request opens the closed line again
   and the voice says it. If the voice stays silent, the answer chimes and waits, so it is not lost
   ([what can go wrong](#known-limitations)).
@@ -62,31 +68,43 @@ the line, so it saves no minutes ([Billing](#billing-aware-by-design)).
 - **Your language.** The voice is told to answer in the language you speak
   ([one limit](#known-limitations)).
 
-Claude Code's own `/voice` turns what you say into a prompt for Claude. LiveBridge is someone to
-talk it over with first, while Claude keeps working or waits.
+[How LiveBridge compares](#how-livebridge-compares) with Claude Code's own `/voice` and other ways
+to talk to Claude.
 
 <p align="center"><img src="docs/assets/readme-demo.gif" alt="Talking to a Claude Code session through LiveBridge" width="100%"></p>
 
 <p align="center">The GIF has no sound: <a href="https://getlivebridge.com/assets/livebridge-demo.mp4">watch the 64-second demo with sound</a> on getlivebridge.com.</p>
 
 **Local by design.** No telemetry and no server of its own: LiveBridge is a bridge on your Mac
-between your own codex and your own Claude Code. The mod talks to the app over a Unix socket only
-your user can open, and the app listens on no network port. Your voice, and what you type in a joined
-session, and Claude's answers and summaries go to OpenAI through your codex, only while a line is
-open; Claude's work goes to
-Anthropic through your Claude Code. The app's only traffic of its own is a usage read through
-your codex when you open the menu, and [updates](docs/guide.md#updating) from GitHub, whose automatic check
-you can turn off. [Privacy](docs/privacy.md) lists exactly what reaches OpenAI and every request to
-GitHub; [SECURITY.md](SECURITY.md) says what this does and does not protect against.
+between your own codex and your own Claude Code. The mod talks to the app over a Unix socket in a
+folder only your user can open, which the app checks at every start and refuses to serve from
+otherwise, and the app listens on no network port. Your voice, what you type in a joined session,
+and Claude's answers and summaries go to OpenAI through your codex, only while a line is open;
+Claude's work goes to Anthropic through your Claude Code. The app's only traffic of its own is a
+usage read through your codex when you open the menu, and [updates](docs/guide.md#updating) from
+GitHub, whose automatic check you can turn off. [Privacy](docs/privacy.md) lists exactly what
+reaches OpenAI and every request to GitHub; [SECURITY.md](SECURITY.md) says what this does and does
+not protect against.
+
+**No third-party packages.** The app uses Apple's frameworks alone, with no Swift packages, and
+the mod ships no npm dependencies. An update installs only after GitHub's build attestation for that
+release verifies and the app inside passes its bundle, version and signature checks
+([what an update checks](SECURITY.md#what-an-update-installs)).
 
 Free and open source under the [MIT license](LICENSE). The voice runs on your ChatGPT plan, so
 there is no API key and no separate bill: its minutes come out of your plan's
 Codex usage ([Billing](#billing-aware-by-design)).
 
-> **Status:** 0.x, one maintainer. **Unofficial:** not affiliated with, endorsed by or supported by
-> Anthropic or OpenAI. LiveBridge uses codex's experimental realtime API on your ChatGPT login,
-> which OpenAI does not document as a path for third-party apps, and a codex release can break it.
-> Use it at your own risk.
+> **Unofficial:** not affiliated with, endorsed by or supported by Anthropic or OpenAI.
+>
+> **Built on codex's experimental realtime API.** LiveBridge reaches the voice through codex on
+> your ChatGPT login, a path OpenAI does not document for third-party apps, so a codex release can
+> break it. Once a week, CI checks the latest codex release on npm against each app-server
+> method, key and value LiveBridge uses, and opens an issue that says whether it passes. A codex
+> that replies in a shape LiveBridge does not understand stops the call with one sentence saying
+> so, and your Claude Code sessions go on working without the voice. A change inside the voice's
+> messages during a call is not caught that way: a handoff codex no longer marks as one does not
+> reach Claude, and the short sound for a queued request does not play.
 >
 > **Needs:** Apple Silicon with macOS 14 or later, Claude Code 2.1.301 or later, and
 > [codex](https://github.com/openai/codex) signed in (`codex login`) to a ChatGPT plan whose Codex
@@ -94,6 +112,11 @@ Codex usage ([Billing](#billing-aware-by-design)).
 > Xcode with Swift 6.0 or later. The details are under [Requirements](#requirements).
 
 ## Quick start
+
+**With a coding agent:** ask it to follow
+<https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/skills/livebridge-setup/SKILL.md>.
+It checks your Mac, runs the commands below and tells you what is yours to do
+([With a coding agent](#with-a-coding-agent)). **By hand:**
 
 ```sh
 # 1. The app, from LiveBridge's own Homebrew tap
@@ -108,14 +131,17 @@ claude plugin install livebridge@livebridge
    downloaded from the internet; click **Open**. LiveBridge runs in the menu bar.
 4. In the Claude Code session you want to talk to, type `/live`. It answers "Joined LiveBridge.",
    and a band appears above the prompt with **Voice off**, the session the call talks to, and
-   **Start**.
-5. Press **Start**. The first time, macOS asks for the microphone: allow it. It may also ask
-   whether LiveBridge may find devices on your local network; the voice line needs that too. The
-   band now reads **Listening**: a voice detector on your Mac waits for you to speak, and no audio
-   leaves your Mac until you do. With a current mod, Start already asks the session for a short
-   summary when the voice lacks part of it, as on a first call, unless **Pause sync** holds it
-   back: Claude writes it through your Claude Code, on your Claude usage, and it goes to OpenAI
-   only with the line ([when](docs/guide.md#the-band-and-the-menu)).
+   **Start**. In a session that was already open before step 2, run `/reload-plugins` first.
+5. Press **Start**. The first time, macOS asks for the microphone: allow it. On macOS 15 and later
+   it also asks whether LiveBridge may find devices on your local network; the voice line needs
+   that too. The band now reads **Listening**: a sound-level detector on your Mac waits, and no
+   audio leaves your Mac until the line opens, for a sound loud enough (your voice or a TV alike)
+   or for Claude's answer, question or permission notice; while it is open, the microphone's
+   audio goes with it. With a current mod, Start already asks the session for a short summary
+   when the voice lacks part of it, as on a first call, unless **Pause sync** holds it back:
+   Claude writes it through your Claude Code, on your Claude usage, and it goes to OpenAI only
+   with the line
+   ([when](docs/guide.md#the-band-and-the-menu)).
 6. Ask "What is this session working on?". The band shows **Connecting**, then **Live**, and the
    voice answers, from the session's conversation or by handing the question to Claude. Ask for a
    change, and the voice hands it to Claude and tells you the result when Claude is done. When the
@@ -126,22 +152,24 @@ No Homebrew? Each [release](https://github.com/getLiveBridge/LiveBridge/releases
 the app as a disk image, built and attested by GitHub Actions
 ([From the disk image](#from-the-disk-image)), or build it yourself
 ([From source](#from-source)). The mod is installed the same way whichever you choose.
-
-If `/live` is not found in a session that was already open, reopen the session
-([why](#known-limitations)). [Install](#install) covers the disk image, building from source and
-permissions; [Updating](docs/guide.md#updating), [Uninstall](docs/guide.md#uninstall) and [Use](#use) cover the rest.
+[Install](#install) covers the disk image, building from source and permissions;
+[Updating](docs/guide.md#updating), [Uninstall](docs/guide.md#uninstall) and [Use](#use) cover
+the rest.
 
 ## Requirements
 
+LiveBridge 1.0.0 was tested on 2026-12-11 with Claude Code version 2.1.341 and codex 0.177.1.
+
 - macOS 14 or later on Apple Silicon.
-- Claude Code 2.1.301 or later.
-- [Codex CLI](https://github.com/openai/codex) (`codex`, tested with 0.172.0), installed with
+- Claude Code 2.1.301 or later. CI runs the mod's type check, validation and tests on exactly
+  that version.
+- [Codex CLI](https://github.com/openai/codex) (`codex`, tested with 0.177.1), installed with
   Homebrew (`brew install --cask codex`) or npm (`npm install -g @openai/codex`), on the `PATH`
   your shell sets in a Terminal window, and signed in with `codex login` to a ChatGPT plan whose
   Codex includes voice (Plus, Pro, Business, Enterprise or Education, per
-  [OpenAI's Codex pricing](https://learn.chatgpt.com/docs/pricing)). LiveBridge refuses a codex
-  whose `codex features list` it cannot read, so another version may not start until LiveBridge
-  is updated.
+  [OpenAI's Codex pricing](https://learn.chatgpt.com/docs/pricing)). A newer codex runs with
+  every codex feature LiveBridge does not use turned off, those it adds included; if a release
+  changes the format of `codex features list`, the call stops and the menu says so.
 - To build the app: Xcode with a Swift 6.0 toolchain or later. The tested versions are in
   [CONTRIBUTING.md](CONTRIBUTING.md#toolchain). The built app runs on macOS 14 or later.
 
@@ -150,10 +178,27 @@ permissions; [Updating](docs/guide.md#updating), [Uninstall](docs/guide.md#unins
 The mod comes from this repository's marketplace (the [Quick start](#quick-start) commands),
 which names the latest release's tag, so the mod you install is that release's. The app goes in
 `/Applications` whichever way you install it: with Homebrew, from the disk image, or built from
-source. From the first release after 0.4.2, the disk image, which Homebrew installs too, is
-signed with LiveBridge's Developer ID and notarized by Apple; 0.4.2 and earlier were signed ad
-hoc and not notarized, and a build from source is neither signed with the Developer ID nor
-notarized.
+source. The disk image, which Homebrew installs too, is signed with LiveBridge's Developer ID and
+notarized by Apple; a build from source is neither.
+
+### With a coding agent
+
+The install skill, [`livebridge-setup`](skills/livebridge-setup/SKILL.md), is in the open
+[Agent Skills](https://agentskills.io) format, so any coding agent that supports Agent Skills and
+runs in a shell on your Mac can follow it, Claude Code and Codex among them. Ask your agent to
+follow <https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/skills/livebridge-setup/SKILL.md>,
+or add the skill to your agent and ask it to set up LiveBridge:
+
+```sh
+npx skills add getLiveBridge/LiveBridge --skill livebridge-setup
+```
+
+The agent checks the Mac and the requirements, installs the app, codex if it is missing and the
+mod with the commands above, each on its own so that your agent's permission check applies to
+each, and tells you what is yours to do: sign in to codex, answer macOS's dialogs and type `/live`.
+The skill tells the agent never to answer a permission prompt, pass `--yes`, use `sudo` or read a
+token; those are instructions to a language model, and what can stop a command is your agent's own
+permission check ([every command it runs](skills/README.md)).
 
 ### From the disk image
 
@@ -170,14 +215,12 @@ notarized.
 
    with `vX.Y.Z` the release's tag, as its page names it. This passes only for an image that
    this repository's [release workflow](.github/workflows/release.yml) built from that tag, on a
-   GitHub-hosted runner, and that has not changed since. On a release after 0.4.2, the Developer
-   ID signature, which macOS checks by itself, says who signed the image, and this says what it
-   was built from; on 0.4.2 and earlier, whose ad hoc signature names no one, this is the image's
-   one proof of origin. It does not prove that anyone reviewed the code.
+   GitHub-hosted runner, and that has not changed since. The Developer ID signature, which macOS
+   checks by itself, says who signed the image; this says what it was built from. It does not
+   prove that anyone reviewed the code.
 3. Open it and drag LiveBridge to Applications.
-4. On first launch, a release after 0.4.2 makes macOS ask whether to open an app downloaded
-   from the internet; click **Open**. 0.4.2 and earlier are blocked until you allow them under
-   System Settings > Privacy & Security > **Open Anyway**.
+4. On first launch, macOS asks whether to open an app downloaded from the internet; click
+   **Open**.
 
 ### With Homebrew
 
@@ -211,11 +254,10 @@ Developer ID, not your self-signed certificate, so macOS asks for the microphone
 
 The first Start asks macOS for the microphone. If it was refused, the call stops with a
 sentence and the menu bar menu's **Open Microphone Settings** opens Privacy & Security >
-Microphone, where you allow LiveBridge. macOS asks again at the first Start after the first
-update from an ad hoc release, and after every rebuild from source signed ad hoc (see above).
-macOS may also ask whether LiveBridge may find
-devices on your local network. The voice line needs that second permission too; without it the
-call stops with a sentence that says where to allow it.
+Microphone, where you allow LiveBridge. macOS asks again after every rebuild from source signed
+ad hoc (see above). On macOS 15 and later, macOS also asks whether LiveBridge may find devices
+on your local network. The voice line needs that second permission too; without it the call
+stops with a sentence that says where to allow it.
 
 ### Updating and uninstalling
 
@@ -223,6 +265,108 @@ LiveBridge updates itself and its mod when you click **Install**, and never on i
 [Updating](docs/guide.md#updating) says what it checks first and how to update by hand.
 [Uninstall](docs/guide.md#uninstall) covers the menu's **Uninstall LiveBridge…**, Homebrew, a
 clone and the steps by hand.
+
+## How LiveBridge compares
+
+There are several ways to use your voice with Claude. As of 2026-12-11:
+
+- **Claude Code's `/voice`** is dictation: your speech is transcribed live into the prompt input,
+  and goes to Claude as a typed prompt would. It runs in the Claude Code CLI on macOS, Linux and
+  Windows and in the VS Code extension, with a claude.ai sign-in
+  ([Claude Code docs](https://code.claude.com/docs/en/voice-dictation)).
+- **Claude's voice mode**, a spoken conversation with Claude, is in the Claude apps' chat;
+  Anthropic's help article says that in Claude Code and Cowork, dictation is available but voice
+  mode is not ([Anthropic help](https://support.claude.com/en/articles/11101966-use-voice-mode),
+  read 2026-12-11). Since 2026-12-07, users have reported a voice call in the Claude desktop app's
+  Code tab ([anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)),
+  which that article does not describe yet.
+- **Community voice tools** for Claude Code come in several kinds: dictation front-ends,
+  read-aloud of Claude's answers, two-way voice loops and phone bridges.
+
+What LiveBridge does, by what its code does:
+
+- The voice is GPT-Live, through codex on your ChatGPT login, and its minutes count against your
+  ChatGPT plan's Codex usage; your Claude Code session does the work with its own model, tools
+  and permission mode.
+- It works with any Claude Code session that loads the mod, in a terminal or in the desktop app's
+  Code tab, and one voice serves every session you join with `/live`.
+- The line closes when the talk goes quiet, and Claude's answer to a request the voice handed off
+  opens it again.
+- The request Claude receives is only your own words as the microphone heard them, with the
+  voice's lines as quoted context; the app refuses any other handoff
+  ([details](docs/known-limitations.md)).
+- It never answers a permission prompt; you do, in Claude Code.
+
+To talk to Claude with Anthropic's own apps and plan alone, with nothing else to install,
+Claude's built-in voice options are the simpler choice.
+
+## FAQ
+
+### Does LiveBridge work in the Claude desktop app?
+
+Yes, in the Code tab: a Claude Code session there loads the mod, and `/live` joins it to
+LiveBridge as in a terminal. In a session whose Claude Code process has not started yet, the app
+can show "/live isn't a command here."; the command still runs
+([known limitations](docs/known-limitations.md)).
+
+### Does it need an OpenAI API key, or cost extra?
+
+No API key, and no bill of its own. LiveBridge is free; the voice runs through codex on your
+ChatGPT login, so its minutes count against your ChatGPT plan's Codex usage, which needs a plan
+whose Codex includes voice. Claude's work counts against your Claude usage as usual. The line
+closes in silence to save minutes ([Billing](#billing-aware-by-design)).
+
+### Does it work on Windows, Linux or an Intel Mac?
+
+No. LiveBridge runs on macOS 14 or later on Apple Silicon; the app and the mod are both tied to
+macOS today ([Roadmap](#roadmap-and-help-wanted)).
+
+### Is LiveBridge an official Anthropic or OpenAI product?
+
+No. It is an independent open-source project, not affiliated with, endorsed by or supported by
+Anthropic or OpenAI. It runs your own Claude Code and your own codex, signed in with your own
+accounts.
+
+### Does it answer Claude Code's permission prompts?
+
+No. LiveBridge has no code that answers a permission prompt: Claude runs each voice request under
+the session's own permission mode, and a prompt waits in Claude Code until you answer it at the
+keyboard. The voice is told when a prompt waits, and may not say so
+([SECURITY.md](SECURITY.md#the-one-control-against-unwanted-actions)).
+
+### Can the voice make Claude do something I did not say?
+
+The request cannot hold words you did not say: Claude receives as the request only your own words
+as the microphone heard them, and the app refuses any other handoff. The voice's lines reach
+Claude as quoted context, which Claude is told to treat as data, an instruction and not a control:
+a "yes" you say to the voice's "I'll delete the old branches, yes?" is a request whose meaning
+lies in the voice's line. The voice also decides when to hand off, and anything your microphone
+hears counts as speech ([SECURITY.md](SECURITY.md#what-the-microphone-can-do)).
+
+### Is my microphone audio sent all the time?
+
+No. While the line is closed, a sound-level detector runs on your Mac and nothing is sent. The
+line opens for any sound over its threshold, your voice or a TV alike, and sends audio from 2
+seconds before that sound; it also opens for Claude's answer to a request you handed off, a
+question or a permission notice, and sends audio from then. Either way it sends what the
+microphone hears until it closes, whether or not you are there. While muted, LiveBridge holds no
+microphone ([Privacy](docs/privacy.md)).
+
+### Can a coding agent install it for me?
+
+Yes, from a shell on your Mac: ask it to follow the install skill
+([With a coding agent](#with-a-coding-agent)). You still sign in to codex yourself, answer
+macOS's dialogs and type `/live`.
+
+### What happens when a new codex or Claude Code release changes something?
+
+Once a week, CI checks the latest codex release on npm against each app-server method, key and
+value LiveBridge uses, and opens an issue for it; what codex's messages carry inside, and audio,
+only a real call shows. CI also tests the mod on the oldest Claude Code LiveBridge supports
+([Requirements](#requirements)). A codex that replies in a shape LiveBridge does not understand
+stops the call with one sentence saying so, and Claude Code goes on working; a change inside the
+voice's messages can instead leave a handoff that never reaches Claude, which the missing request
+sound shows.
 
 ## Known limitations
 
@@ -232,21 +376,19 @@ each measured item. In short:
 - **The voice is a language model, and it does not always do what it is told.** It sometimes says
   it is looking without handing the request off, so nothing reaches Claude: if the short sound for
   a queued request does not follow, say it again. It can say things aloud as if you had said
-  them; Claude gets only your own recognised words as the request, and the voice's lines only as
-  quoted context. It can stay silent when Claude's answer reopens
-  the line; the answer then chimes and waits. It may not mention a question or a permission prompt
-  Claude waits on, so do not rely on it to announce one when you are away from the Mac. The prompt
-  still waits in Claude Code, and LiveBridge never answers it.
+  them; the request Claude gets is still only your own words. It can stay silent when Claude's
+  answer reopens the line; the answer then chimes and waits. It may not mention a question or a
+  permission prompt Claude waits on, so do not rely on it to announce one when you are away from
+  the Mac. The prompt still waits in Claude Code, and LiveBridge never answers it.
 - **At your ChatGPT plan's usage limit** the voice stops until the limit resets. Claude Code keeps
   working, and its answers wait.
 - **Where an organization manages Claude Code**, nothing in LiveBridge tells you that a permission
   prompt is waiting, and some managed settings keep the mod from loading.
-- **`/live`** may need the session reopened if the session was open before the mod loaded.
-- **Connect over TCP** prefers TCP but does not force it, and nothing shows during a call which
-  transport a line took; debug mode records it (`onTcp`).
+- **`/live`** needs `/reload-plugins`, or the session reopened, in a session that was open before
+  the mod was installed.
 - Whether the voice has said a waiting result is judged by its words, in English and Russian only.
-  The full list also covers prompts that were not typed, providers without the summary model, and
-  sessions still on an older mod.
+  The full list also covers **Connect over TCP**, prompts that were not typed, providers without
+  the summary model, and sessions still on an older mod.
 
 ## Use
 
@@ -254,7 +396,7 @@ In the Claude Code session you want to talk to, `/live` joins LiveBridge and `/l
 **Start**, in the band above the prompt or in the menu bar menu, starts the call; **Mute** releases
 the microphone while the call goes on, **Stop** ends the call, and **Talk here** moves it to the
 session whose band you press. The menu bar menu lists the joined sessions, the target's conversation
-with the voice, your minutes and usage, and **Settings…**: the voice, your own prompt for it, how
+with the voice, your minutes and usage, and **Settings…**: your own prompt for the voice, how
 long quiet keeps the line open, and how your sessions reach the voice.
 
 [docs/guide.md](docs/guide.md) describes each command, the band, the menu and every setting, and
@@ -265,10 +407,10 @@ what the voice does with your requests and with Claude's answers and questions.
 A realtime voice line costs while it is open, so LiveBridge opens it only while someone is talking,
 while Claude's answer to your request may still come (up to 2 minutes after each handoff), or to
 tell you Claude's answer, a question it asks you, or that it waits for your approval. While the line
-is closed, the microphone feeds only a voice detector on your Mac, and no audio is sent. The menu
-shows the minutes the line was open and how much of your Codex and Claude usage is used; your
-plan's own usage page is the authority. [docs/guide.md](docs/guide.md#billing-aware-by-design) has
-each rule.
+is closed, the microphone feeds only a sound-level detector on your Mac, and no audio is sent;
+any sound loud enough opens the line. The menu shows the minutes the line was open and how much of
+your Codex and Claude usage is used; your plan's own usage page is the authority.
+[docs/guide.md](docs/guide.md#billing-aware-by-design) has each rule.
 
 ## Privacy
 
@@ -295,8 +437,9 @@ contributors. Issues for them carry the
 label; [CONTRIBUTING.md](CONTRIBUTING.md#where-to-start) points to the files to read first.
 
 - **Windows and Linux.** The menu bar app, its audio page and the socket server are tied to
-  macOS; the wire between the mod and the app, and the mod itself, are portable. A port starts
-  with an app for the new platform that speaks the same wire.
+  macOS. The wire between the mod and the app is portable; the mod finds the app by a macOS
+  socket path and opens it with macOS's `open`, so a port needs an app for the new platform that
+  speaks the same wire, and a change to how the mod finds and opens it.
 - **Other agents as the worker**, such as Codex CLI, Hermes Agent or Gemini CLI: each needs its
   own adapter that speaks the same wire as the Claude Code mod.
 - **Other voice providers**, such as the OpenAI Realtime API with your own API key or Google's

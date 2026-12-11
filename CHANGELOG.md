@@ -4,6 +4,30 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.0]
+
+### Added
+
+- An install skill, `skills/livebridge-setup/SKILL.md`, in the open Agent Skills format: a coding
+  agent in a shell on your Mac checks the requirements, installs the app, codex if it is missing
+  and the mod, and tells you what is yours to do: sign in to codex, answer macOS's dialogs and
+  join a session. Each release also puts the skill alone, as the text-only plugin
+  `livebridge-setup`, on the `directory` branch.
+
+### Changed
+
+- Tested with codex 0.177.1; the README's Requirements name it.
+- The README opens with what LiveBridge is, adds how it compares with other ways to talk to Claude
+  and a FAQ, and names the install skill as the one-step install. The docs now say what the code
+  does where they hedged it, and no longer say more than it does: the line opens on any sound loud
+  enough, not only on speech. The site has a `robots.txt`, a sitemap and an `llms.txt`.
+
+### Removed
+
+- Settings' voice picker. Since codex 0.174.0 the voice is the one chosen in ChatGPT's voice
+  settings for the account codex is signed in with, and codex ignored the voice LiveBridge sent.
+  Settings now says so, and a voice saved earlier is dropped from the settings file.
+
 ## [0.6.8]
 
 ### Fixed

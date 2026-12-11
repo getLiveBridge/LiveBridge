@@ -120,20 +120,8 @@ struct RealtimeSessionTests {
     #expect(realtime["clientManagedHandoffs"] == true && realtime["delegationAckFiller"] == true)
     #expect(realtime["prompt"]?.string == VoicePrompt.text)
     #expect(realtime["initialItems"] == (try JSONValue(encoding: items)))
-    #expect(realtime["voice"] == nil)  // codex's default
+    #expect(realtime["voice"] == nil)  // codex 0.174.0 takes it from the ChatGPT account
     #expect(realtime["model"] == nil)  // codex ignores a model on this route (ADR 0001 (k))
-  }
-
-  /// The voice chosen in Settings is read at each open, so a change applies from the next one.
-  @Test func openUsesTheChosenVoice() async throws {
-    let chosen = Chosen()
-    let session = RealtimeSession(client: rpc, cwd: cwd, voice: { chosen.voice })
-    chosen.voice = "cedar"
-    _ = try await session.open(offerSDP: "offer", items: [])
-    await session.close()
-    chosen.voice = "viola"
-    _ = try await session.open(offerSDP: "offer", items: [])
-    #expect(await rpc.params("thread/realtime/start").map { $0["voice"] } == ["cedar", "viola"])
   }
 
   /// The owner's prompt from Settings is read at each open and goes last in the instructions;
@@ -368,6 +356,5 @@ struct RealtimeSessionTests {
 }
 
 final class Chosen: @unchecked Sendable {
-  var voice: String?
   var prompt = ""
 }

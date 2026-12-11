@@ -13,9 +13,12 @@ the status section at most 50 lines); detail lives in the documents it links to.
   microphone or Claude; `LiveBridge` is the menu bar app and its hidden audio page.
 - `plugin/`: the mod. `hooks/register.tsx` is the wiring; the other `hooks/*.ts` modules are pure,
   but for `context.ts`, which calls the engine.
+- `skills/`: the install skill a coding agent follows (`livebridge-setup/SKILL.md`), which
+  `scripts/check-skill.sh` holds to the README, and the README of the directory plugin built
+  from it.
 - `wire/fixtures/`: one JSON example of every message between the mod and the app.
-- `scripts/`: `check.sh`, `check-mod.sh`, `check-floor.sh`, `smoke.sh`, `build-app.sh`,
-  `notarize.sh`.
+- `scripts/`: `check.sh`, `check-mod.sh`, `check-floor.sh`, `check-skill.sh`, `smoke.sh`,
+  `build-app.sh`, `build-directory.sh`, `notarize.sh`.
 - `docs/`: the user guide the README summarises (`guide.md`, `privacy.md`,
   `known-limitations.md`), the [architecture](docs/architecture/overview.md), [ADRs](docs/adr/),
   the translations of the README, the guide, privacy and known limitations (`i18n/`), and the
@@ -53,7 +56,7 @@ the status section at most 50 lines); detail lives in the documents it links to.
 
 ## Current status
 
-- 0.6.8 is the latest release. Its open items are the README's
+- 1.0.0 is the latest release. Its open items are the README's
   [known limitations](README.md#known-limitations).
 <!-- stayfixed:harness:begin -->
 ## stayfixed

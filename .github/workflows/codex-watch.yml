@@ -1,0 +1,96 @@
+# Once a week, checks the latest codex on npm against what LiveBridge needs of it, and opens one
+# issue for a release the README's "tested with" line does not name yet: "breaks" with what failed,
+# or "passes" with what is left before the README names it. A release with an open issue of its own
+# is skipped.
+# scripts/codex-watch.sh does the check: it launches codex as the app does, signed out, and checks
+# the app-server's experimental JSON schema for every method, key and value the app sends or reads.
+#
+# What it cannot catch: the shape of what the voice's backend sends inside those messages (a
+# `handoff_request` item, for one), a realtime session that a newly added codex feature, off at
+# launch, would have needed, what a ChatGPT plan is entitled to, and audio. Only a real call
+# catches those: scripts/smoke.sh, on a signed-in Mac, before the README names the release.
+name: Codex watch
+
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: Check the latest codex
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write  # the one issue per release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - name: Look for a release to check
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(npm view @openai/codex version)
+          tested=$(sh scripts/codex-watch.sh tested)
+          echo "codex $latest is the latest; the README says LiveBridge is tested with $tested."
+          if [ "$latest" = "$tested" ]; then exit 0; fi
+          # Only this workflow's own issues count: anyone can open one with the same title.
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --author 'github-actions[bot]' \
+            --limit 500 --json title --jq '.[].title' |
+            grep -qxF -e "codex $latest passes the weekly check" \
+              -e "codex $latest breaks what LiveBridge uses"; then
+            echo "An open issue already names codex $latest."
+            exit 0
+          fi
+          echo "version=$latest" >>"$GITHUB_OUTPUT"
+      - name: Select Xcode 27.2
+        if: steps.release.outputs.version != ''
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - name: Check it
+        id: check
+        if: steps.release.outputs.version != ''
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        # Installed in the runner's scratch folder, never globally.
+        run: |
+          if ! npm install --prefix "$RUNNER_TEMP/codex" --no-audit --no-fund --ignore-scripts \
+            "@openai/codex@$VERSION"; then
+            echo "- npm cannot install \`@openai/codex@$VERSION\`." >"$RUNNER_TEMP/findings.md"
+          elif sh scripts/codex-watch.sh check "$RUNNER_TEMP/codex/node_modules/.bin/codex" \
+            >"$RUNNER_TEMP/findings.md"; then
+            echo "passed=true" >>"$GITHUB_OUTPUT"
+          fi
+          cat "$RUNNER_TEMP/findings.md"
+      - name: Open the issue
+        if: steps.release.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          PASSED: ${{ steps.check.outputs.passed }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$PASSED" = true ]; then
+            title="codex $VERSION passes the weekly check"
+            {
+              echo "The [weekly check]($RUN) passes on codex $VERSION. It cannot hear a call, so"
+              echo 'run `scripts/smoke.sh` on that codex before the README says LiveBridge is tested'
+              echo 'with it (the README, its translations and `CodexLaunch.swift` name the version).'
+            } >"$RUNNER_TEMP/body.md"
+          else
+            title="codex $VERSION breaks what LiveBridge uses"
+            {
+              echo "The [weekly check]($RUN) fails on codex $VERSION:"
+              echo
+              cat "$RUNNER_TEMP/findings.md"
+            } >"$RUNNER_TEMP/body.md"
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/body.md"

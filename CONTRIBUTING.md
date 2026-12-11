@@ -14,6 +14,7 @@ says, not in an issue. Everyone taking part follows the [Code of Conduct](CODE_O
 |---|---|
 | `app/` | The SwiftPM package: `BridgeCore` (pure logic, tested without codex, a microphone or Claude) and `LiveBridge` (the menu bar app and its invisible audio page). |
 | `plugin/` | The Claude Code mod `livebridge`. `hooks/register.tsx` is wiring only; the other `hooks/*.ts` modules are pure. |
+| `skills/` | `livebridge-setup/SKILL.md`, the install skill a coding agent follows, and `README.md`, the README of the directory plugin that holds it (Releasing, below). `scripts/check-skill.sh` checks the skill against the README's Quick start and Requirements. |
 | `wire/fixtures/` | One JSON file per message between the mod and the app: the shared oracle both sides test against. |
 | `wire/summary-budget.json` | The time the mod allows a summary, which both sides test their constant against, and the time it allows Settings' model check, which the app's wait must outlast. |
 | `scripts/` | `check.sh` (every check CI runs but the floor run), `check-mod.sh` (the mod's engine-facing half), `check-floor.sh` (that half on the lowest Claude Code the README promises), `build-app.sh` (build, install, uninstall, package), `smoke.sh` (end to end). |
@@ -70,8 +71,7 @@ Claude Code.
 
 The codex side is `app/Sources/BridgeCore/Codex/`. `RealtimeSession.swift` declares the
 `RealtimeControlling` protocol and implements it over `codex app-server` (`JSONRPCClient.swift`,
-`CodexLaunch.swift`); `Voices.swift` lists the voices for Settings, and `CodexHelp.swift`
-explains a missing or signed-out codex. `Bridge` takes a factory for the controller, wired in
+`CodexLaunch.swift`), and `CodexHelp.swift` explains a missing or signed-out codex. `Bridge` takes a factory for the controller, wired in
 `app/Sources/LiveBridge/App.swift`, and `FakeVoice` in
 `app/Tests/BridgeCoreTests/BridgeTests.swift` is a minimal implementation to start from. A
 provider reports the voice's handoffs, utterances and close as `RealtimeEvent`s. `open` takes
@@ -135,6 +135,15 @@ Claude Code session with `app/Tests/Smoke/fake-session.mjs`. The voice is a lang
 a run can fail on its wording; if a check fails, run it again before reading much into it, and
 report the rate if it keeps failing.
 
+Once a week, `.github/workflows/codex-watch.yml` checks the latest codex on npm against what the
+app needs of it, with `scripts/codex-watch.sh`, and opens an issue for a release the README's
+`tested with` line does not name yet: what broke, or a reminder to run the smoke test first. Its
+header says what it cannot catch. To check the codex on your `PATH` yourself:
+
+```sh
+scripts/codex-watch.sh check "$(command -v codex)"
+```
+
 ## Releasing
 
 The app and the mod share one version. The release commit sets it in `app/Support/Info.plist`
@@ -162,6 +171,12 @@ Approve a release run only when its commit is the release merge on `main`: the a
 does not show the workflow, and a `v*` tag on any other commit runs that commit's own
 `release.yml` with the Developer ID. A tag ruleset that lets only the owner create `v*` tags
 narrows who can start such a run.
+
+Once the Release exists, a second job of the same workflow commits the install skill, as the
+text-only plugin `livebridge-setup` that `scripts/build-directory.sh` lays out, to the `directory`
+branch, one commit per release, which Anthropic's plugin directory follows. It needs no secret,
+only the workflow token's `contents: write`; a ruleset on `directory` must leave that push
+possible.
 
 On release day, once the Release exists, move the tap's cask
 ([getLiveBridge/homebrew-tap](https://github.com/getLiveBridge/homebrew-tap)) to the new

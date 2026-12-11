@@ -9,9 +9,10 @@ LiveBridge no tiene telemetría ni escucha en ningún puerto de red; el mod habl
 por un socket Unix en una carpeta que solo tu usuario puede abrir. Lo que va a OpenAI, a través de
 la sesión en tiempo real de codex:
 
-- el audio del micrófono mientras la línea está abierta, desde 2 segundos antes de que empezaras a
-  hablar (o, en una línea que abrió una respuesta, pregunta o solicitud de permiso de Claude, desde
-  que se abrió) hasta que se cierra (con Mute, LiveBridge no capta nada, así que no sale audio; lo
+- el audio del micrófono mientras la línea está abierta, desde 2 segundos antes del sonido que la
+  abrió (tu voz, o cualquier sonido lo bastante fuerte, como música o una televisión; en una línea
+  que abrió una respuesta, pregunta o solicitud de permiso de Claude, desde que se abrió) hasta que
+  se cierra (con Mute, LiveBridge no capta nada, así que no sale audio; lo
   que dijiste antes de pulsar Mute, en una línea que ya se estaba conectando, puede salir
   igualmente);
 - las instrucciones de la voz: las reglas propias de LiveBridge y, después, el **Prompt** de tus

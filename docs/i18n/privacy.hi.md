@@ -9,8 +9,9 @@ LiveBridge में कोई telemetry नहीं है और वह क�
 socket पर बात करता है, जो ऐसे folder में है जिसे केवल आपका user खोल सकता है। codex के realtime
 session के ज़रिए OpenAI को यह जाता है:
 
-- line खुली रहने के दौरान microphone audio, आपके बोलना शुरू करने से 2 सेकंड पहले से (या, Claude के
-  जवाब, सवाल या permission prompt से खुली line के लिए, उसके खुलने से) लेकर line बंद होने तक (muted
+- line खुली रहने के दौरान microphone audio, उसे खोलने वाली आवाज़ से 2 सेकंड पहले से (आपकी आवाज़, या
+  कोई भी काफ़ी तेज़ आवाज़, जैसे संगीत या TV; Claude के जवाब, सवाल या approval की सूचना से खुली line के
+  लिए, उसके खुलने से) लेकर line बंद होने तक (muted
   रहते LiveBridge कुछ capture नहीं करता, इसलिए कुछ नहीं जाता; Mute दबाने से पहले आपने जो बोला, जो
   line पहले से connect हो रही थी उस पर, वह फिर भी जा सकता है);
 - voice के निर्देश: LiveBridge के अपने नियम, फिर आपकी Settings का **Prompt**, अगर आपने लिखा हो;

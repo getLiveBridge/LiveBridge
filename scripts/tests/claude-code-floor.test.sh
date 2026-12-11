@@ -18,8 +18,8 @@ problem() {
 
 floor=$(sh scripts/check-floor.sh --print)
 
-# Quick start and Requirements in each README; the site's one sentence.
-for file in README*.md site/index.html; do
+# Quick start and Requirements in each README, translations included; the site's one sentence.
+for file in README*.md docs/i18n/README.*.md site/index.html; do
   case "$file" in site/*) want=1 ;; *) want=2 ;; esac
   stated=$(grep -oE 'Claude Code [0-9]+\.[0-9]+\.[0-9]+' "$file" || true)
   count=$(printf '%s' "$stated" | grep -c . || true)

@@ -1,7 +1,8 @@
 #!/bin/sh
 # CI's long check is skipped only for a change that nothing in it could fail on. A scratch repository
 # holds each kind of change; anything but a document, a rename out of code, or a change to a line
-# the check reads from a document must run it. ci.yml must run the check when the answer is missing.
+# a check reads from a document (the Claude Code floor, the codex tested with) must run it. ci.yml
+# must run the check when the answer is missing.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 detector="$root/scripts/ci-documents-only.sh"
@@ -18,15 +19,21 @@ cd "$tmp"
 git init -q
 git config user.email test@example.com
 git config user.name Example
-mkdir -p app plugin/skills docs site/assets .github/workflows .github/ISSUE_TEMPLATE scripts
+mkdir -p app plugin/skills docs/i18n site/assets .github/workflows .github/ISSUE_TEMPLATE scripts \
+  skills/livebridge-setup
 echo 'let a = 1' >app/a.swift
 echo 'skill' >plugin/skills/a.md
 echo 'doc' >docs/a.md
 echo 'body{}' >site/style.css
 echo 'scratch' >scripts/a.sh
 echo 'on: push' >.github/workflows/a.yml
-printf -- '- Claude Code 2.1.301 or later\nProse\n' >README.md
+# A README and an install skill that agree (scripts/check-skill.sh), and the codex the README says
+# LiveBridge is tested with (scripts/codex-watch.sh).
+printf -- '## Quick start\n```sh\nbrew install --cask example\n```\nProse\n## Requirements\n- macOS 14 or later\n- Claude Code 2.1.301 or later\n- codex (`codex`, tested with 0.172.0)\n' >README.md
+printf -- '```sh\nbrew install --cask example\n```\nmacOS 14, Claude Code 2.1.301\n' \
+  >skills/livebridge-setup/SKILL.md
 printf '<p>Claude Code 2.1.301</p>\n<p>Prose</p>\n' >site/index.html
+printf -- '- Claude Code 2.1.301 or later\nProse\n' >docs/i18n/README.ru.md
 git add -A
 git commit -qm base
 
@@ -43,8 +50,10 @@ echo more >>docs/a.md
 expect 'a file under docs' yes
 echo new >CHANGELOG.md
 expect 'a Markdown file at the root' yes
-mkdir -p docs/i18n && echo text >docs/i18n/README.ru.md
+echo text >docs/i18n/guide.ru.md
 expect 'a translation' yes
+sed -i.bak 's/Prose/Better prose/' docs/i18n/README.ru.md && rm docs/i18n/README.ru.md.bak
+expect 'prose in a translated README' yes
 echo text >LICENSE
 expect 'the license' yes
 echo 'a{}' >>site/style.css
@@ -57,6 +66,8 @@ sed -i.bak 's/Prose/Better prose/' README.md && rm README.md.bak
 expect 'prose in the README' yes
 sed -i.bak 's/Prose/Better prose/' site/index.html && rm site/index.html.bak
 expect 'prose on the site' yes
+printf '## Other\n```sh\nopen -a Example\n```\n' >>README.md
+expect 'a README section the install skill check does not read' yes
 echo text >.github/pull_request_template.md
 expect 'the pull request template' yes
 
@@ -64,10 +75,27 @@ sed -i.bak 's/2.1.301/2.1.302/' README.md && rm README.md.bak
 expect 'the Claude Code floor in the README' no
 sed -i.bak 's/2.1.301/2.1.302/' site/index.html && rm site/index.html.bak
 expect 'the Claude Code floor on the site' no
+sed -i.bak 's/2.1.301/2.1.302/' docs/i18n/README.ru.md && rm docs/i18n/README.ru.md.bak
+expect 'the Claude Code floor in a translated README' no
+sed -i.bak 's/0.172.0/0.177.1/' README.md && rm README.md.bak
+expect 'the codex version the weekly codex check reads from the README' no
 sed -i.bak '/Claude Code/d' README.md && rm README.md.bak
 expect 'the floor line removed' no
 echo '- Claude Code 2.1.400 or later' >>README.md
 expect 'a floor line added' no
+sed -i.bak 's/example/example2/' README.md && rm README.md.bak
+expect 'an install command in the README that the install skill does not run' no
+sed -i.bak 's/^brew install --cask example$/&\
+npx example/' README.md && rm README.md.bak
+expect 'an install command added to the Quick start' no
+sed -i.bak 's/macOS 14/macOS 15/' README.md && rm README.md.bak
+expect 'the macOS minimum in the README' no
+sed -i.bak 's/## Quick start/## Start/' README.md && rm README.md.bak
+expect 'the Quick start heading' no
+git rm -q README.md
+expect 'the README removed' no
+echo more >>skills/livebridge-setup/SKILL.md
+expect 'the install skill' no
 echo note >README.fr.md
 expect 'another README at the root, which the check reads' no
 mkdir -p app/x && echo note >app/x/a.md

@@ -52,8 +52,9 @@ les réglages nommés ici.
 - Un résultat qui arrive pendant que la ligne l'attend est transmis à la voix sous forme de texte à
   dire ; codex n'a aucun appel qui fasse parler la voix immédiatement, c'est donc le modèle qui
   décide du moment. Le test de bout en bout ([scripts/smoke.sh](../../scripts/smoke.sh)) vérifie que
-  la voix dit un tel résultat avant vos prochains mots ; le temps qu'elle met à parler n'a pas été
-  mesuré. Si ce n'est pas le cas, le
+  la voix dit un tel résultat avant vos prochains mots. L'application le donne à la voix une fois
+  que vous et la voix êtes restés silencieux 0,8 seconde ; le moment où la voix parle ensuite est le
+  choix du modèle. Si elle ne le dit pas, le
   résultat reste non entendu : il repasse à la voix avec vos prochains mots, ou un carillon retentit
   à la fermeture de la ligne.
 - Quand la réponse de Claude rouvre la ligne, la voix peut rester muette : c'est arrivé dans 4 des
@@ -76,10 +77,12 @@ les réglages nommés ici.
   une ligne qui tombe sans raison donnée (« The voice session closed (transport_closed). »), laisse
   l'appel actif, et vos prochains mots réessaient ; appuyez sur **Stop** jusqu'à la réinitialisation
   de la limite.
-- Un prompt qui n'est pas tapé dans le compositeur (le message d'un hôte, une tâche planifiée, un
-  autre agent et sans doute Remote Control) n'est pas enregistré dans la conversation de la voix
-  comme vos mots, mais la réponse de Claude l'est, et il ne refuse pas un tour en cours sous la
-  pause ([SECURITY.md](../../SECURITY.md#what-session-text-can-do) dit quels prompts comptent comme les
+- Un prompt que Claude Code ne marque pas comme tapé dans le compositeur (une tâche planifiée, un
+  autre agent, le message non marqué d'un hôte) n'est pas enregistré dans la conversation de la
+  voix comme vos mots, mais la réponse de Claude l'est, et il ne refuse pas un tour en cours sous
+  la pause. Le message d'un hôte marqué comme venant d'une personne parvient au mod comme tapé,
+  il est donc enregistré comme vôtre, tout comme Remote Control si Claude Code le marque comme tapé
+  ([SECURITY.md](../../SECURITY.md#what-session-text-can-do) dit quels prompts comptent comme les
   vôtres).
 - Là où le fournisseur de Claude Code (Bedrock, Vertex ou Foundry) ne propose pas le modèle choisi
   dans **Summary model**, ou où l'organisation ne l'autorise pas, ce modèle échoue et Haiku 5.5
@@ -90,17 +93,19 @@ les réglages nommés ici.
 - Une session encore sur un mod antérieur à cette version, jusqu'à son redémarrage, n'est pas
   synchronisée : elle charge un résumé comme une session à laquelle il manque des tours, et aucune
   pause ne refuse ses lignes ([ce qui change d'autre](../../CHANGELOG.md)).
-- Une session Claude Code déjà ouverte avant le chargement du mod peut devoir être rouverte pour
-  que `/live` y fonctionne.
+- Dans une session Claude Code déjà ouverte quand le mod a été installé, `/live` ne fonctionne
+  qu'après `/reload-plugins` dans cette session, ou après l'avoir rouverte.
+- Quand Claude Code redémarre de lui-même, comme avec `/tui`, une session où `/live` a été tapé
+  quitte LiveBridge et revient sans lui : tapez de nouveau `/live` dans cette session. Claude Code
+  termine une session de la même façon quand vous le quittez avec Ctrl+C ; le mod ne peut donc pas
+  distinguer un redémarrage d'une sortie, et à la sortie il doit se déconnecter et effacer ce qu'il
+  gardait pour la session ([SECURITY.md](../../SECURITY.md)).
 - Dans l'application de bureau Claude, `/live` saisi dans une session dont le processus Claude
   Code n'a pas encore démarré (une nouvelle session, ou une session à peine rouverte) peut
   afficher « /live isn't a command here. ». La commande s'exécute quand même. L'application de
   bureau établit la liste des commandes d'une telle session à partir d'une vérification qu'elle
   lance avec les hooks désactivés, donc le code du mod, qui déclare `/live`, ne s'y exécute pas ;
-  une fois la session lancée, l'application de bureau prend sa liste dans la session elle-même. Le
-  mod n'a pas de correctif : un fichier de commande statique serait listé comme
-  `/livebridge:live` et non `/live`, et, hooks désactivés, il enverrait son texte au modèle au
-  lieu d'exécuter le mod.
+  une fois la session lancée, l'application de bureau prend sa liste dans la session elle-même.
 - Le fait qu'une réponse ait dit un résultat en attente est jugé d'après ses mots, avec une liste
   de mots courants en anglais et en russe seulement
   ([la règle](../../docs/architecture/overview.md#a-result-while-the-line-is-closed)). Dans une autre
@@ -112,9 +117,9 @@ les réglages nommés ici.
   attend toujours, mais la voix n'en dit rien et le menu montre Claude au travail :
   regardez donc Claude Code si une réponse semble tarder. `/plugin` nomme les hooks, et les
   versions récentes de Claude Code affichent aussi une ligne indiquant qu'un hook a été ignoré.
-  Les questions de Claude parviennent toujours à la voix. Les hooks ont été
-  [mesurés](../../docs/adr/0001-platform-findings.md) dans un conteneur Linux ; ce que font la voix et
-  la barre de menus découle du code, et aucune vraie ligne n'a été testée. Le cas Team et
+  Les questions de Claude parviennent toujours à la voix. Que les hooks ne s'y exécutent pas a été
+  [mesuré](../../docs/adr/0001-platform-findings.md) dans un conteneur Linux, et ce que montrent la
+  voix et le menu en découle : sans hook, aucun avis ne parvient à l'application. Le cas Team et
   Enterprise vient de la documentation de Claude Code.
 - Avec `allowManagedHooksOnly`, `allowManagedModsOnly` ou `disableAllHooks` dans les réglages
   gérés, le mod ne se charge pas et `/live` ne fonctionne pas. Un administrateur peut [installer
