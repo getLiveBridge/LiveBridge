@@ -54,13 +54,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 }
 
-/// Where Settings' voice list stands. The list comes from a short-lived codex app-server.
-enum VoiceListing: Equatable {
-  case idle, loading
-  case loaded([String])
-  case failed(String)
-}
-
 /// The composition root: the bridge, its Unix-socket server, the audio page, the updater, and
 /// what the menu bar shows.
 @MainActor @Observable
@@ -88,9 +81,6 @@ final class AppModel {
   /// The owner refused notifications in System Settings.
   private(set) var notificationsDenied = false
   @ObservationIgnored let notifier = Notifier()
-  private(set) var voices = VoiceListing.idle
-  /// Why the chosen voice was set back to codex's default.
-  private(set) var voiceNote: String?
   /// The settings, which the Settings window shows and changes. Without its data folder the
   /// app does not start, and the window keeps no change.
   @ObservationIgnored let settings: SettingsStore
@@ -543,32 +533,6 @@ final class AppModel {
     if denied != notificationsDenied { notificationsDenied = denied }
   }
 
-  /// Asks codex for its voices, once per run unless it failed. A chosen voice codex no longer
-  /// offers goes back to codex's default; when listing fails the choice is kept.
-  func listVoices() {
-    switch voices {
-    case .loading, .loaded: return
-    case .idle, .failed: break
-    }
-    guard let codexCwd else {
-      voices = .failed("LiveBridge could not start, so codex was not asked for its voices.")
-      return
-    }
-    voices = .loading
-    Task {
-      do {
-        let offered = try await Self.offeredVoices(cwd: codexCwd)
-        voices = .loaded(offered)
-        if let chosen = settings.current.voice, !offered.contains(chosen) {
-          settings.update { $0.voice = nil }
-          voiceNote = "Codex no longer offers \(chosen), so its default voice is used."
-        }
-      } catch {
-        voices = .failed("Codex did not list its voices: \(error.localizedDescription)")
-      }
-    }
-  }
-
   /// Reads codex's usage in the background when `limitsPoll` says it is time; the menu follows
   /// the poll when the reading lands. A failed read keeps the last reading.
   func refreshLimits() {
@@ -603,20 +567,12 @@ final class AppModel {
   }
 
   /// A fresh codex app-server for the voice, launched with every feature but `CodexLaunch.allowed`
-  /// off. The voice and the prompt chosen in Settings are read at each opening.
+  /// off. The prompt written in Settings is read at each opening.
   nonisolated private static func voice(cwd: URL, settings: SettingsStore)
     async throws -> any RealtimeControlling
   {
     RealtimeSession(
-      client: try await launchCodex(cwd: cwd), cwd: cwd, voice: { settings.current.voice },
-      prompt: { settings.current.prompt })
-  }
-
-  /// The voices, from a codex app-server started for the question and ended after it.
-  nonisolated private static func offeredVoices(cwd: URL) async throws -> [String] {
-    let client = try await launchCodex(cwd: cwd)
-    defer { Task { await client.close() } }
-    return try await Voices.list(client: client)
+      client: try await launchCodex(cwd: cwd), cwd: cwd, prompt: { settings.current.prompt })
   }
 
   nonisolated private static func launchCodex(cwd: URL) async throws -> JSONRPCClient {

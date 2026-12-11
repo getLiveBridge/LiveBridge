@@ -4,6 +4,14 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+
+- Settings' voice picker. Since codex 0.174.0 the voice is the one chosen in ChatGPT's voice
+  settings for the account codex is signed in with, and codex ignored the voice LiveBridge sent.
+  Settings now says so, and a voice saved earlier is dropped from the settings file.
+
 ## [0.6.8]
 
 ### Fixed

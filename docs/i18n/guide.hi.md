@@ -103,8 +103,8 @@ menu का **Quick Settings** इसके पाँच switches रखता �
 
 **Voice** में वह है जो आप call के दौरान सुनते हैं:
 
-- **Voice**: आपका codex जो realtime voices देता है उनमें से एक, जिनकी सूची codex यह tab खुलने पर
-  देता है, या **Codex default**। यह अगली बार line खुलने से सुनाई देती है।
+- **Voice**: आप जो voice सुनते हैं वह ChatGPT की voice settings में चुनी गई है, उस account के लिए
+  जिससे codex signed in है; LiveBridge इसे नहीं चुनता (codex 0.174.0 और बाद के)।
 - **Prompt** (डिफ़ॉल्ट रूप से खाली): voice के लिए आपके अपने निर्देश, जैसे "मुझसे Spanish में बात
   करो", अधिकतम 2,000 अक्षर। ये LiveBridge के अपने voice नियमों के बाद जोड़े जाते हैं, और दोनों में
   टकराव होने पर उन्हीं नियमों की चलती है, और अगली बार line खुलने से लागू होते हैं।

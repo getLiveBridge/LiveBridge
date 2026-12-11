@@ -70,8 +70,7 @@ Claude Code.
 
 The codex side is `app/Sources/BridgeCore/Codex/`. `RealtimeSession.swift` declares the
 `RealtimeControlling` protocol and implements it over `codex app-server` (`JSONRPCClient.swift`,
-`CodexLaunch.swift`); `Voices.swift` lists the voices for Settings, and `CodexHelp.swift`
-explains a missing or signed-out codex. `Bridge` takes a factory for the controller, wired in
+`CodexLaunch.swift`), and `CodexHelp.swift` explains a missing or signed-out codex. `Bridge` takes a factory for the controller, wired in
 `app/Sources/LiveBridge/App.swift`, and `FakeVoice` in
 `app/Tests/BridgeCoreTests/BridgeTests.swift` is a minimal implementation to start from. A
 provider reports the voice's handoffs, utterances and close as `RealtimeEvent`s. `open` takes
