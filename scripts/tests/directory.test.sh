@@ -17,7 +17,7 @@ problem() {
 
 sh "$root/scripts/build-directory.sh" 9.8.7 "$out"
 
-files=$(cd "$out" && find . -type f | sort)
+files=$(cd "$out" && find . -type f | LC_ALL=C sort)
 wanted='./.claude-plugin/plugin.json
 ./LICENSE
 ./README.md
