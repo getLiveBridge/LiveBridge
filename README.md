@@ -272,26 +272,26 @@ There are several ways to use your voice with Claude. As of 2026-12-11:
 - **Claude's voice mode**, a spoken conversation with Claude, is in the Claude apps' chat;
   Anthropic's help article says that in Claude Code and Cowork, dictation is available but voice
   mode is not ([Anthropic help](https://support.claude.com/en/articles/11101966-use-voice-mode),
-  read 2026-12-11).
+  read 2026-12-11). Since 2026-12-07, users have reported a voice call in the Claude desktop app's
+  Code tab ([anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)),
+  which that article does not describe yet.
 - **Community voice tools** for Claude Code come in several kinds: dictation front-ends,
   read-aloud of Claude's answers, two-way voice loops and phone bridges.
 
 What LiveBridge does, by what its code does:
 
-- A second model, GPT-Live, holds a spoken conversation with you that you can cut into, while
-  your Claude Code session does the work with its own model, tools and permission mode.
+- The voice is GPT-Live, through codex on your ChatGPT login, and its minutes count against your
+  ChatGPT plan's Codex usage; your Claude Code session does the work with its own model, tools
+  and permission mode.
+- It works with any Claude Code session that loads the mod, in a terminal or in the desktop app's
+  Code tab, and one voice serves every session you join with `/live`.
+- The line closes when the talk goes quiet, and Claude's answer to your request opens it again.
 - Claude receives as a request only your own words as the microphone heard them; the app refuses
   any other handoff ([details](docs/known-limitations.md)).
-- The line closes when the talk goes quiet and opens again when you speak, or when Claude's
-  answer, question or permission notice arrives for the session you talk to.
-- One voice serves every session you join with `/live`, and what you type in a joined session
-  goes into its conversation with the voice.
 - It never answers a permission prompt; you do, in Claude Code.
-- The voice runs on your ChatGPT plan through codex; only Claude's work and the session
-  summaries use your Claude usage.
 
-To dictate prompts with Claude's own transcription, without a ChatGPT plan, or on Linux or
-Windows, Claude Code's `/voice` is the simpler choice.
+To talk to Claude with Anthropic's own apps and plan alone, with nothing else to install,
+Claude's built-in voice options are the simpler choice.
 
 ## FAQ
 

@@ -297,29 +297,30 @@ Il existe plusieurs façons d'utiliser votre voix avec Claude. Au 2026-12-11 :
   applications Claude ; l'article d'aide d'Anthropic indique que dans Claude Code et Cowork, la
   dictée est disponible mais pas le mode vocal
   ([aide Anthropic](https://support.claude.com/en/articles/11101966-use-voice-mode), consulté le
-  2026-12-11).
+  2026-12-11). Depuis le 2026-12-07, des utilisateurs signalent un appel vocal dans l'onglet Code
+  de l'application de bureau Claude
+  ([anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)), que
+  cet article ne décrit pas encore.
 - **Les outils vocaux communautaires** pour Claude Code sont de plusieurs sortes : interfaces de
   dictée, lecture à voix haute des réponses de Claude, boucles vocales bidirectionnelles et
   passerelles téléphoniques.
 
 Ce que fait LiveBridge, d'après ce que fait son code :
 
-- Un second modèle, GPT-Live, tient avec vous une conversation parlée que vous pouvez
-  interrompre, pendant que votre session Claude Code fait le travail avec son propre modèle, ses
-  propres outils et son propre mode de permissions.
+- La voix est GPT-Live, via codex avec votre connexion ChatGPT, et ses minutes sont décomptées de
+  l'usage Codex de votre offre ChatGPT ; votre session Claude Code fait le travail avec son propre
+  modèle, ses propres outils et son propre mode de permissions.
+- Il fonctionne avec toute session Claude Code qui charge le mod, dans un terminal ou dans l'onglet
+  Code de l'application de bureau, et une seule voix sert chaque session que vous reliez avec
+  `/live`.
+- La ligne se ferme quand la conversation se tait, et la réponse de Claude à votre demande la
+  rouvre.
 - Claude ne reçoit comme demande que vos propres mots tels que le microphone les a entendus ;
   l'application refuse toute autre transmission ([détails](known-limitations.fr.md)).
-- La ligne se ferme quand la conversation se tait et se rouvre quand vous parlez, ou quand la
-  réponse, la question ou l'avis de permission de Claude arrive pour la session à laquelle vous
-  parlez.
-- Une seule voix sert chaque session que vous reliez avec `/live`, et ce que vous tapez dans une
-  session reliée entre dans sa conversation avec la voix.
 - Il ne répond jamais à une demande de permission ; c'est vous qui le faites, dans Claude Code.
-- La voix fonctionne sur votre offre ChatGPT via codex ; seuls le travail de Claude et les
-  résumés de session utilisent votre usage de Claude.
 
-Pour dicter des prompts avec la transcription propre à Claude, sans offre ChatGPT, ou sous Linux
-ou Windows, le `/voice` de Claude Code est le choix le plus simple.
+Pour parler à Claude avec les seules applications et l'offre d'Anthropic, sans rien d'autre à
+installer, les options vocales intégrées de Claude sont le choix le plus simple.
 
 ## FAQ
 

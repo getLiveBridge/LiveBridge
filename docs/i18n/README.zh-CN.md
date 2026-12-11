@@ -164,19 +164,18 @@ LiveBridge 只在你点击 **Install** 时更新自身和模组，从不自行�
 用语音与 Claude 交流有好几种方式。截至 2026-12-11：
 
 - **Claude Code 的 `/voice`** 是听写：你的话会实时转写到提示输入框中，像键入的提示一样发给 Claude。它可在 macOS、Linux 和 Windows 上的 Claude Code CLI 以及 VS Code 扩展中使用，需要用 claude.ai 账号登录（[Claude Code 文档](https://code.claude.com/docs/en/voice-dictation)）。
-- **Claude 的语音模式**，即与 Claude 的口语对话，位于 Claude 应用的聊天中；Anthropic 的帮助文章说，在 Claude Code 和 Cowork 中可以使用听写，但没有语音模式（[Anthropic 帮助](https://support.claude.com/en/articles/11101966-use-voice-mode)，2026-12-11 查阅）。
+- **Claude 的语音模式**，即与 Claude 的口语对话，位于 Claude 应用的聊天中；Anthropic 的帮助文章说，在 Claude Code 和 Cowork 中可以使用听写，但没有语音模式（[Anthropic 帮助](https://support.claude.com/en/articles/11101966-use-voice-mode)，2026-12-11 查阅）。自 2026-12-07 起，有用户报告在 Claude 桌面应用的 Code 标签页中出现了语音通话（[anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)），那篇文章尚未提及。
 - **社区的 Claude Code 语音工具**有好几类：听写前端、朗读 Claude 的答复、双向语音循环，以及电话桥接。
 
 LiveBridge 做什么（以其代码实际所做的为准）：
 
-- 第二个模型 GPT-Live 与你进行可以随时打断的口语对话，同时你的 Claude Code 会话用自己的模型、工具和权限模式完成工作。
+- 语音是 GPT-Live，经 codex 运行在你的 ChatGPT 登录上，其分钟数计入你 ChatGPT 套餐的 Codex 用量；你的 Claude Code 会话用自己的模型、工具和权限模式完成工作。
+- 它适用于任何加载了模组的 Claude Code 会话，无论是在终端中还是在桌面应用的 Code 标签页中，一个语音服务你用 `/live` 加入的每个会话。
+- 谈话安静下来时线路关闭，Claude 对你请求的答复会重新打开它。
 - Claude 作为请求收到的只有麦克风听到的你自己的话；其他任何交接都会被应用拒绝（[详情](known-limitations.zh-CN.md)）。
-- 谈话安静下来时线路关闭；你开口时，或者 Claude 对你所对话会话的答复、提问或权限通知到达时，线路重新打开。
-- 一个语音服务你用 `/live` 加入的每个会话，你在已加入的会话中输入的内容会进入该会话与语音的对话。
 - 它从不回答权限提示；由你在 Claude Code 中回答。
-- 语音经 codex 运行在你的 ChatGPT 套餐上；只有 Claude 的工作和会话摘要消耗你的 Claude 用量。
 
-如果你想用 Claude 自己的转写来听写提示、没有 ChatGPT 套餐，或者在 Linux 或 Windows 上，Claude Code 的 `/voice` 是更简单的选择。
+如果你只想用 Anthropic 自己的应用和套餐与 Claude 对话、不另外安装任何东西，Claude 内置的语音选项是更简单的选择。
 
 ## 常见问题
 
