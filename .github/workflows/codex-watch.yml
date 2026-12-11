@@ -1,6 +1,7 @@
 # Once a week, checks the latest codex on npm against what LiveBridge needs of it, and opens one
 # issue for a release the README's "tested with" line does not name yet: "breaks" with what failed,
-# or "passes" with what is left before the README names it. A release with an open issue is skipped.
+# or "passes" with what is left before the README names it. A release with an open issue of its own
+is skipped.
 # scripts/codex-watch.sh does the check: it launches codex as the app does, signed out, and checks
 # the app-server's experimental JSON schema for every method, key and value the app sends or reads.
 #
@@ -42,8 +43,11 @@ jobs:
           tested=$(sh scripts/codex-watch.sh tested)
           echo "codex $latest is the latest; the README says LiveBridge is tested with $tested."
           if [ "$latest" = "$tested" ]; then exit 0; fi
-          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json title \
-            --jq '.[].title' | grep -qF "codex $latest "; then
+          # Only this workflow's own issues count: anyone can open one with the same title.
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --author 'github-actions[bot]' \
+            --limit 500 --json title --jq '.[].title' |
+            grep -qxF -e "codex $latest passes the weekly check" \
+              -e "codex $latest breaks what LiveBridge uses"; then
             echo "An open issue already names codex $latest."
             exit 0
           fi
