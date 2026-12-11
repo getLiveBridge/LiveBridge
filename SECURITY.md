@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release gets fixes. Before 1.0, that is the latest `0.x` tag.
+Only the latest release gets fixes.
 
 ## Reporting a vulnerability
 
@@ -217,7 +217,9 @@ Claude desktop app arrives as `composer` too ([ADR 0001 (m)](docs/adr/0001-platf
 Whole `<system-reminder>` blocks a client appends to a prompt, in the form the desktop app writes
 them, are left out of the line; a block in another form, nested in another or left open, stays in,
 in part or whole, and is redacted like the rest. A prompt of another origin, from another
-agent, a plugin, a schedule or a host, is not recorded as yours, though Claude's answer to it is.
+agent, a plugin, a schedule or a host that does not mark it as a person's, is not recorded as
+yours, though Claude's answer to it is; a host's message marked `origin: {kind: "human"}` reaches
+the mod as `composer` and is recorded as yours ([ADR 0001 (m)](docs/adr/0001-platform-findings.md)).
 That `bridge` is Remote Control is the type's wording and was not observed; if it arrives as
 `composer` it is recorded as yours. "At the keyboard" in these lines is the mod's wording, not
 something it knows: the hooks also run when a host answers, and another hook may allow a tool
@@ -422,10 +424,10 @@ installs unless each passes:
 
 **An updated app skips Gatekeeper's first-launch block.** The download sets no quarantine
 attribute (the app does not set `LSFileQuarantineEnabled`), and one found on the staged copy is
-removed from that copy alone, after its CDHash matched. It follows that macOS does not stop the
-new version's first launch to ask, as it does for a first install from the disk image; this has
-not yet been observed on a real update. Either way, the checks above are the gate, not
-Gatekeeper's notarization check.
+removed from that copy alone, after its CDHash matched. Gatekeeper's first-launch check applies
+only to a quarantined app, so macOS does not stop the new version's first launch to ask, as it
+does for a first install from the disk image. The checks above are the gate, not Gatekeeper's
+notarization check.
 
 **The mod is fetched with git and is not attested.** `claude plugin marketplace update
 livebridge` and `claude plugin update livebridge@livebridge` fetch it over HTTPS from this
@@ -448,10 +450,11 @@ testing; `scripts/check.sh` fails if a release binary contains that name.
 **The microphone prompt after an update.** Releases up to 0.4.2 were signed ad hoc, so macOS
 asks for the microphone again at the first **Start** after an update from one of them, or after
 an update that replaces a build from source. Later releases are signed with LiveBridge's
-Developer ID, whose designated requirement names the team rather than one build, so the
-permission should follow from one release to the next; that has not yet been observed. Expect the prompt
-then, at the very first Start, and after a rebuild from source signed ad hoc. LiveBridge does
-not otherwise reset the permission, so a prompt at another time is worth a second look.
+Developer ID, whose designated requirement names the team and the bundle identifier rather than
+one build, and macOS keys the permission to that requirement, so it follows from one release to
+the next. Expect the prompt at the very first Start, and after a rebuild from source signed ad
+hoc. LiveBridge does not otherwise reset the permission, so a prompt at another time is worth a
+second look.
 
 ### What leaves the Mac
 

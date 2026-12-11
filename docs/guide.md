@@ -3,7 +3,7 @@
 Every command, the band, the menu and each setting; what the voice does; how the line is billed;
 and how to update and uninstall. The [README](../README.md) has the summary, the requirements and
 the install steps, [privacy.md](privacy.md) what leaves your Mac, and
-[known-limitations.md](known-limitations.md) what does not work yet.
+[known-limitations.md](known-limitations.md) what it does not do.
 
 ## Use
 
@@ -110,7 +110,8 @@ the switch here asks.
   codex is signed in with; LiveBridge does not choose it (codex 0.174.0 and later).
 - **Prompt** (empty by default): your own instructions for the voice, such as "Speak with me in
   Spanish", up to 2,000 characters. They are added after LiveBridge's own rules for the voice,
-  which win where the two disagree, and apply from the next time the line opens.
+  and the voice is told to follow those rules where the two disagree, an instruction to the model
+  rather than a control; they apply from the next time the line opens.
 - **Play sounds for requests and answers** (on by default): a short sound for each request the voice
   hands off ([why](known-limitations.md)), and one for each answer, failure or question from Claude
   that reaches an open or opening line while nobody is speaking. The chime for a result that waits
@@ -174,8 +175,9 @@ the switch here asks.
 - Before it hands off anything destructive or outward (delete, push, publish, send, deploy,
   pay) it repeats the request and asks "yes?". This is a habit the voice is told to keep, not a
   safeguard; [SECURITY.md](../SECURITY.md) says what is one.
-- It reads results back in a sentence or two, with the session's name. Code blocks and tables
-  stay in the session, and credentials it recognises are redacted.
+- It reads results back in a sentence or two, with the session's name. Before the voice gets a
+  result, the app leaves its code blocks and tables in the session and redacts the credentials it
+  recognises.
 - It comes back when Claude is done. You need not keep the line open: the line closes when the talk
   goes quiet, and Claude's answer to your request opens it again and is given to the voice to say,
   so you can walk away while Claude works. That holds for the session you are talking to; another
@@ -220,11 +222,12 @@ A realtime voice session costs while it is open, so LiveBridge opens it only whi
 talking, while Claude's answer to a request you just made may still come, or to say that answer,
 a question Claude asks you, or that Claude waits for your approval:
 
-- While a call is on and nobody is talking, the microphone feeds only a voice detector on your
-  Mac. No audio is sent anywhere.
+- While a call is on and the line is closed, the microphone feeds only a sound-level detector on
+  your Mac. No audio is sent anywhere.
   While muted, LiveBridge holds no microphone, and macOS's microphone indicator shows that.
-- When you start speaking, the line opens. The 2 seconds before you started are kept and sent
-  first, so your first words are not lost.
+- When the detector hears sound over its threshold for a quarter of a second, the line opens:
+  your voice, but also music or a TV loud enough. The 2 seconds before that sound are kept and
+  sent first, so your first words are not lost.
 - The line closes after a stretch of silence, and sound without words (music, a TV) closes it after
   a stretch of its own. [Settings](#settings) sets each; at 0, that one does not close it.
 - When the voice hands a request to Claude (a handoff), the line stays open for up to 2 minutes
@@ -280,12 +283,12 @@ the copy at `/Applications/LiveBridge.app` updates; any other copy says so in Se
 - Afterwards Settings says which version it updated from. If the mod could not be updated, it
   shows those two commands for you to run. Claude Code sessions already open keep the old mod
   until they restart; Settings lists the joined ones that still do.
-- The update's download sets no quarantine attribute, so macOS should not stop the updated
-  app's first launch to ask, as it did after the first download; this follows from the code and
-  has not yet been observed. The checks above are what stands in its place
+- macOS does not stop the updated app's first launch to ask, as it did after the first
+  download: its first-launch check applies only to an app marked as downloaded (quarantined), and
+  the update's download sets no such mark. The checks above stand in its place
   ([SECURITY.md](../SECURITY.md#what-an-update-installs)). Releases after 0.4.2 are signed with
-  LiveBridge's Developer ID, so the microphone permission should carry over from one to the
-  next; this follows from how macOS keys the permission and has not yet been observed. 0.4.2 and
+  LiveBridge's Developer ID, and macOS keys the microphone permission to the app's signing team
+  and bundle identifier, so the permission carries over from one release to the next. 0.4.2 and
   earlier were signed ad hoc, so the first update from one of them asks for the microphone once
   more, at the first **Start**.
 
@@ -332,5 +335,5 @@ mid-install can leave behind. The app removes such copies at its next launch; af
 uninstall, delete one by hand if it is there.
 
 `claude plugin uninstall` may leave the mod's snapshot, `~/.claude/plugins/store/livebridge_*.json`:
-Claude Code's documentation of what it deletes does not name that file, and this was not run. Delete
-it by hand if it is there.
+Claude Code's documentation of what it deletes does not name that file. Delete it by hand if it
+is there.

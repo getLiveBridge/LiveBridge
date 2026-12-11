@@ -46,7 +46,8 @@ settings named here.
 - A result that arrives while the line waits for it goes to the voice as text to say; codex has no
   call that makes the voice speak at once, so the model decides when. The end-to-end smoke test
   ([scripts/smoke.sh](../scripts/smoke.sh)) checks that the voice says such a result before your
-  next words; how soon it speaks was not measured. If it does not say it, the result stays unheard:
+  next words. The app gives it to the voice once you and the voice have both been silent for
+  0.8 seconds; when the voice then speaks is the model's choice. If it does not say it, the result stays unheard:
   it goes to the voice again with your next words, or it chimes when the line closes.
 - When Claude's answer opens the line again, the voice can stay silent: it did in 4 of 14 measured
   runs, a small sample ([ADR 0001 (n)](adr/0001-platform-findings.md)). The line then closes
@@ -64,9 +65,11 @@ settings named here.
   does not recognise, such as a line that drops with no reason given ("The voice session closed
   (transport_closed)."), leaves the call on, so your next words try again; press **Stop** until the
   limit resets.
-- A prompt not typed in the composer (a host's message, a schedule, another agent and presumably
-  Remote Control) is not recorded in the voice's conversation as your words, though Claude's answer
-  to it is, and it does not refuse a running turn under the pause
+- A prompt that Claude Code does not mark as typed in the composer (a schedule, another agent, a
+  host's unmarked message) is not recorded in the voice's conversation as your words, though
+  Claude's answer to it is, and it does not refuse a running turn under the pause. A host's
+  message marked as a person's reaches the mod as typed, so it is recorded as yours, and so is
+  Remote Control if Claude Code marks it as typed
   ([SECURITY.md](../SECURITY.md#what-session-text-can-do) says which prompts count as yours).
 - Where Claude Code's provider (Bedrock, Vertex or Foundry) does not offer the model set as
   **Summary model**, or the organisation does not allow it, that model fails and Haiku 5.5 writes
@@ -87,9 +90,7 @@ settings named here.
   started yet (a new session, or one just reopened) can show "/live isn't a command here." The
   command still runs. The desktop lists such a session's commands from a check it runs with hooks
   turned off, so the mod's code, which declares `/live`, does not run there; once the session is
-  running, the desktop takes its list from the session itself. The mod has no fix for this: a
-  static command file would be listed as `/livebridge:live`, not `/live`, and with hooks off it
-  would send its text to the model instead of running the mod.
+  running, the desktop takes its list from the session itself.
 - Whether a reply has said a waiting result is judged by its words, with a list of common words
   in English and Russian only
   ([the rule](architecture/overview.md#a-result-while-the-line-is-closed)). In another
@@ -100,10 +101,10 @@ settings named here.
   run. The prompt still appears in Claude Code and still waits for you, but the voice says nothing
   about it and the menu shows Claude working, so look at Claude Code if an answer seems late.
   `/plugin` names the hooks, and recent versions of Claude Code also print a line saying a hook
-  was skipped. Claude's questions still reach the voice. The hooks were
-  [measured](adr/0001-platform-findings.md) in a Linux container; what the voice and the menu
-  bar do follows from the code, and no real line was run. The Team and Enterprise case comes from
-  Claude Code's documentation.
+  was skipped. Claude's questions still reach the voice. That the hooks do not run there was
+  [measured](adr/0001-platform-findings.md) in a Linux container, and what the voice and the menu
+  show follows from it: with no hook, no notice reaches the app. The Team and Enterprise case comes
+  from Claude Code's documentation.
 - With `allowManagedHooksOnly`, `allowManagedModsOnly` or `disableAllHooks` in managed settings,
   the mod does not load and `/live` does not work. An administrator can [install the mod as the
   organization's
