@@ -16,6 +16,10 @@ sh scripts/tests/package.test.sh
 sh scripts/tests/notarize.test.sh
 # Every copy of the lowest Claude Code the README promises agrees with its Requirements line.
 sh scripts/tests/claude-code-floor.test.sh
+# The install skill runs the README's install commands and names only its minimums.
+sh scripts/tests/install-skill.test.sh
+# The release's directory plugin is the skill alone, as text, and its README shows every command.
+sh scripts/tests/directory.test.sh
 # CI skips its long check only for a change that is documents alone.
 sh scripts/tests/ci-documents-only.test.sh
 # The weekly codex check knows every method the app calls and fails a schema that drops one.
