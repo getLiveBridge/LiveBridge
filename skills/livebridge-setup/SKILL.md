@@ -51,7 +51,9 @@ Tell the user, in your own words:
   ([Billing](https://github.com/getLiveBridge/LiveBridge#billing-aware-by-design)).
 - **What it is:** free and open source under the MIT license, and unofficial: not affiliated with,
   endorsed by or supported by Anthropic or OpenAI. It uses codex's experimental realtime API,
-  which a codex release can break.
+  which a codex release can break. Once a week, LiveBridge's CI checks the latest codex release
+  against the app-server calls LiveBridge uses, and a codex whose replies LiveBridge does not
+  understand stops the call with one sentence saying so, while Claude Code goes on working.
 - **What the user does:** decides on each command wherever their agent asks first, signs in to
   codex in their own Terminal if needed, and answers macOS's dialogs.
 
@@ -187,7 +189,9 @@ You cannot type these for the user. Tell them:
 4. Ask "What is this session working on?". The band shows **Connecting**, then **Live**, and the
    voice answers.
 
-Check: the user hears the voice answer. If not, give them the
+Check: the user hears the voice answer. If not, ask what the band or the menu bar menu says:
+when the call cannot start or stops, it gives the cause in one sentence, such as codex not being
+signed in. Then give them the
 [known limitations](https://github.com/getLiveBridge/LiveBridge#known-limitations) and the
 [guide](https://github.com/getLiveBridge/LiveBridge/blob/main/docs/guide.md).
 
