@@ -173,3 +173,46 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/livebridge-signing.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/notary-key.p8" "$RUNNER_TEMP/developer-id.p12"
+
+  # Rebuilds the `directory` branch, the text-only plugin Anthropic's plugin directory follows
+  # (scripts/build-directory.sh), once the tag's Release exists. It needs no secret and no
+  # environment, only `contents: write`, which would let it push any branch no ruleset protects;
+  # the script pushes `directory` alone. Each release adds one commit on top of the last, so the
+  # push never has to force.
+  directory:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # push the directory branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the directory plugin
+        run: scripts/build-directory.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/directory"
+      - name: Commit it to the directory branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          remote="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          cd "$RUNNER_TEMP/directory"
+          git init -q
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898583+github-actions[bot]@users.noreply.github.com'
+          # 0: the branch exists, so the commit goes on top of it; 2: it does not yet.
+          found=0
+          git ls-remote --exit-code --heads "$remote" directory >/dev/null || found=$?
+          case $found in
+            0) git fetch -q "$remote" directory && git reset -q FETCH_HEAD ;;
+            2) ;;
+            *) exit "$found" ;;
+          esac
+          git add -A
+          if git diff --cached --quiet; then
+            echo "the directory branch already holds this tree"
+            exit 0
+          fi
+          git commit -qm "chore(directory): livebridge-setup $GITHUB_REF_NAME" \
+            -m "Built from $GITHUB_SHA by scripts/build-directory.sh."
+          git push -q "$remote" HEAD:refs/heads/directory

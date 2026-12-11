@@ -14,6 +14,7 @@ says, not in an issue. Everyone taking part follows the [Code of Conduct](CODE_O
 |---|---|
 | `app/` | The SwiftPM package: `BridgeCore` (pure logic, tested without codex, a microphone or Claude) and `LiveBridge` (the menu bar app and its invisible audio page). |
 | `plugin/` | The Claude Code mod `livebridge`. `hooks/register.tsx` is wiring only; the other `hooks/*.ts` modules are pure. |
+| `skills/` | `livebridge-setup/SKILL.md`, the install skill a coding agent follows, and `README.md`, the README of the directory plugin that holds it (Releasing, below). `scripts/check-skill.sh` checks the skill against the README's Quick start and Requirements. |
 | `wire/fixtures/` | One JSON file per message between the mod and the app: the shared oracle both sides test against. |
 | `wire/summary-budget.json` | The time the mod allows a summary, which both sides test their constant against, and the time it allows Settings' model check, which the app's wait must outlast. |
 | `scripts/` | `check.sh` (every check CI runs but the floor run), `check-mod.sh` (the mod's engine-facing half), `check-floor.sh` (that half on the lowest Claude Code the README promises), `build-app.sh` (build, install, uninstall, package), `smoke.sh` (end to end). |
@@ -162,6 +163,12 @@ Approve a release run only when its commit is the release merge on `main`: the a
 does not show the workflow, and a `v*` tag on any other commit runs that commit's own
 `release.yml` with the Developer ID. A tag ruleset that lets only the owner create `v*` tags
 narrows who can start such a run.
+
+Once the Release exists, a second job of the same workflow commits the install skill, as the
+text-only plugin `livebridge-setup` that `scripts/build-directory.sh` lays out, to the `directory`
+branch, one commit per release, which Anthropic's plugin directory follows. It needs no secret,
+only the workflow token's `contents: write`; a ruleset on `directory` must leave that push
+possible.
 
 On release day, once the Release exists, move the tap's cask
 ([getLiveBridge/homebrew-tap](https://github.com/getLiveBridge/homebrew-tap)) to the new
