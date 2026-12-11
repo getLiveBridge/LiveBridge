@@ -25,7 +25,7 @@ echo 'doc' >docs/a.md
 echo 'body{}' >site/style.css
 echo 'scratch' >scripts/a.sh
 echo 'on: push' >.github/workflows/a.yml
-printf -- '- Claude Code 2.1.301 or later\nProse\n' >README.md
+printf -- '## Quick start\n```sh\nbrew install --cask example\n```\n- macOS 14 or later\n- Claude Code 2.1.301 or later\nProse\n' >README.md
 printf '<p>Claude Code 2.1.301</p>\n<p>Prose</p>\n' >site/index.html
 git add -A
 git commit -qm base
@@ -68,6 +68,16 @@ sed -i.bak '/Claude Code/d' README.md && rm README.md.bak
 expect 'the floor line removed' no
 echo '- Claude Code 2.1.400 or later' >>README.md
 expect 'a floor line added' no
+sed -i.bak 's/example/example2/' README.md && rm README.md.bak
+expect 'an install command in the README, which the install skill check reads' no
+sed -i.bak 's/macOS 14/macOS 15/' README.md && rm README.md.bak
+expect 'the macOS minimum in the README' no
+sed -i.bak 's/## Quick start/## Start/' README.md && rm README.md.bak
+expect 'a heading in the README' no
+sed -i.bak 's/```sh/```/' README.md && rm README.md.bak
+expect 'a code fence in the README' no
+mkdir -p skills/a && echo text >skills/a/SKILL.md
+expect 'the install skill' no
 echo note >README.fr.md
 expect 'another README at the root, which the check reads' no
 mkdir -p app/x && echo note >app/x/a.md
