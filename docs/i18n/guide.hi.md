@@ -5,7 +5,7 @@
 हर command, band, menu और हर setting; voice क्या करता है; line का bill कैसे बनता है; और update और
 uninstall कैसे करें। [README](README.hi.md) में सारांश, आवश्यकताएँ और install के steps हैं,
 [privacy.hi.md](privacy.hi.md) में यह कि आपके Mac से क्या बाहर जाता है, और
-[known-limitations.hi.md](known-limitations.hi.md) में यह कि अभी क्या काम नहीं करता।
+[known-limitations.hi.md](known-limitations.hi.md) में यह कि वह क्या नहीं करता।
 
 ## उपयोग
 
@@ -107,7 +107,8 @@ menu का **Quick Settings** इसके पाँच switches रखता �
   जिससे codex signed in है; LiveBridge इसे नहीं चुनता (codex 0.174.0 और बाद के)।
 - **Prompt** (डिफ़ॉल्ट रूप से खाली): voice के लिए आपके अपने निर्देश, जैसे "मुझसे Spanish में बात
   करो", अधिकतम 2,000 अक्षर। ये LiveBridge के अपने voice नियमों के बाद जोड़े जाते हैं, और दोनों में
-  टकराव होने पर उन्हीं नियमों की चलती है, और अगली बार line खुलने से लागू होते हैं।
+  टकराव होने पर voice को उन्हीं नियमों को मानने को कहा जाता है, जो model को दिया गया निर्देश है, कोई
+  नियंत्रण (control) नहीं; ये अगली बार line खुलने से लागू होते हैं।
 - **Play sounds for requests and answers** (डिफ़ॉल्ट रूप से चालू): voice जो भी अनुरोध Claude को सौंपता है,
   हर एक के लिए एक छोटी आवाज़ ([क्यों](known-limitations.hi.md)), और जब कोई बोल नहीं रहा हो तब खुली या खुलती
   line पर पहुँचने वाले Claude के हर जवाब, विफलता या सवाल के लिए भी एक। प्रतीक्षा कर रहे नतीजे की
@@ -172,8 +173,9 @@ menu का **Quick Settings** इसके पाँच switches रखता �
 - कुछ भी विनाशकारी या बाहर की ओर जाने वाला (delete, push, publish, send, deploy, pay) सौंपने से पहले
   वह अनुरोध दोहराता है और पूछता है "yes?"। यह voice को सिखाई गई एक आदत है, कोई सुरक्षा उपाय नहीं;
   [SECURITY.md](../../SECURITY.md) बताता है कि सुरक्षा उपाय क्या है।
-- वह नतीजे session के नाम के साथ एक-दो वाक्यों में पढ़कर सुनाता है। Code blocks और tables session में
-  ही रहते हैं, और जो credentials वह पहचान लेता है उन्हें छिपा (redact) दिया जाता है।
+- वह नतीजे session के नाम के साथ एक-दो वाक्यों में पढ़कर सुनाता है। voice को नतीजा मिलने से पहले, app
+  उसके code blocks और tables session में ही छोड़ देता है और जो credentials वह पहचानता है उन्हें छिपा
+  (redact) देता है।
 - Claude का काम पूरा होने पर वह लौट आता है। line खुली रखने की ज़रूरत नहीं: बातचीत शांत होने पर line
   बंद हो जाती है, और आपके अनुरोध पर Claude का जवाब उसे फिर से खोलता है और voice को बोलने के लिए दिया
   जाता है, इसलिए Claude के काम करते समय आप जा सकते हैं। यह उस session के लिए है जिससे आप बात कर रहे
@@ -221,11 +223,12 @@ Realtime voice session खुली रहने तक खर्च होत�
 बोल रहा हो, जब आपके अभी किए गए अनुरोध पर Claude का जवाब आना बाकी हो, या उस जवाब, Claude के
 सवाल या इस बात को सुनाने के लिए कि Claude आपकी अनुमति का इंतज़ार कर रहा है:
 
-- जब call चालू हो और कोई बोल नहीं रहा, तब microphone सिर्फ़ आपके Mac पर चल रहे voice detector को
+- जब call चालू हो और line बंद हो, तब microphone सिर्फ़ आपके Mac पर चल रहे sound-level detector को
   audio देता है। कहीं कोई audio भेजा नहीं जाता।
   Muted रहते हुए LiveBridge के पास कोई microphone नहीं होता, और macOS का microphone indicator यह दिखाता है।
-- जब आप बोलना शुरू करते हैं, line खुल जाती है। बोलना शुरू करने से पहले के 2 सेकंड रखे जाते हैं और
-  सबसे पहले भेजे जाते हैं, ताकि आपके पहले शब्द न छूटें।
+- जब detector एक चौथाई सेकंड तक अपनी threshold से ऊपर की आवाज़ सुनता है, line खुल जाती है: आपकी
+  आवाज़ से, पर काफ़ी तेज़ संगीत या TV से भी। उस आवाज़ से पहले के 2 सेकंड रखे जाते हैं और सबसे पहले
+  भेजे जाते हैं, ताकि आपके पहले शब्द न छूटें।
 - कुछ देर की चुप्पी के बाद line बंद हो जाती है, और शब्दों के बिना आवाज़ (संगीत, TV) उसे अपनी अलग
   अवधि के बाद बंद करती है। दोनों [सेटिंग्स](#सेटिंग्स) में अलग-अलग तय होते हैं; जो 0 पर हो, वह उसे बंद नहीं करती।
 - जब voice कोई अनुरोध Claude को सौंपता है (handoff), तो उस handoff के बाद line अधिकतम 2 मिनट तक खुली
@@ -283,12 +286,12 @@ LiveBridge app और अपने mod को तभी update करता ह�
 - इसके बाद Settings बताता है कि update किस version से हुआ। अगर mod update नहीं हो सका, तो वहाँ ये
   दोनों commands दिखते हैं ताकि आप इन्हें खुद चलाएँ। पहले से खुले Claude Code sessions restart होने
   तक पुराना mod ही रखते हैं; Settings उन जुड़े sessions को दिखाता है जो अब भी उसे चला रहे हैं।
-- update का download कोई quarantine attribute नहीं लगाता, इसलिए macOS को updated app का पहला launch
-  पूछने के लिए वैसे नहीं रोकना चाहिए जैसे पहले download के बाद रोका था; यह code से निकलता है और अभी असल
-  में देखा नहीं गया है। उसकी जगह ऊपर वाली जाँचें लेती हैं
+- macOS updated app का पहला launch पूछने के लिए वैसे नहीं रोकता जैसे पहले download के बाद रोका था:
+  उसकी पहले-launch वाली जाँच सिर्फ़ उस app पर लागू होती है जिस पर downloaded (quarantined) का निशान
+  हो, और update का download ऐसा कोई निशान नहीं लगाता। उसकी जगह ऊपर वाली जाँचें लेती हैं
   ([SECURITY.md](../../SECURITY.md#what-an-update-installs))। 0.4.2 के बाद के releases LiveBridge की
-  Developer ID से signed हैं, इसलिए microphone की अनुमति एक release से अगले में जानी चाहिए; यह इस पर आधारित है कि macOS
-  अनुमति को कैसे जोड़ता है, और अभी तक देखा नहीं गया है। 0.4.2 और उससे
+  Developer ID से signed हैं, और macOS microphone की अनुमति को app की signing team और bundle
+  identifier से जोड़ता है, इसलिए अनुमति एक release से अगले में बनी रहती है। 0.4.2 और उससे
   पहले के releases ad hoc signed थे, इसलिए उनमें से किसी से पहला update पहले **Start** पर microphone के लिए
   एक बार फिर पूछता है।
 
@@ -333,5 +336,5 @@ claude plugin uninstall livebridge@livebridge
 ऐसी copy हो तो उसे हाथ से हटाएँ।
 
 `claude plugin uninstall` शायद mod का snapshot, `~/.claude/plugins/store/livebridge_*.json`, छोड़
-दे: Claude Code की documentation में जो हटता है उसकी सूची में यह file नहीं है, और यह चलाकर नहीं देखा
-गया। अगर वह मौजूद हो तो उसे हाथ से मिटा दें।
+दे: Claude Code की documentation में जो हटता है उसकी सूची में यह file नहीं है। अगर वह मौजूद हो तो
+उसे हाथ से मिटा दें।

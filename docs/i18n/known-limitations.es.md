@@ -49,8 +49,9 @@ ajustes que se nombran aquí.
 - Un resultado que llega mientras la línea lo espera pasa a la voz como texto para decir; codex no
   tiene ninguna llamada que haga hablar a la voz de inmediato, así que el modelo decide cuándo. La
   prueba de humo de extremo a extremo ([scripts/smoke.sh](../../scripts/smoke.sh)) comprueba que la
-  voz dice ese resultado antes de tus siguientes palabras; no se midió cuánto tarda en hablar. Si no
-  lo hace, el resultado queda sin escuchar: vuelve a
+  voz dice ese resultado antes de tus siguientes palabras. La aplicación se lo da a la voz cuando tú
+  y la voz lleváis ambos 0,8 segundos en silencio; cuándo habla después la voz lo decide el modelo.
+  Si no lo hace, el resultado queda sin escuchar: vuelve a
   pasar a la voz con tus siguientes palabras, o suena un timbre cuando se cierra la línea.
 - Cuando la respuesta de Claude vuelve a abrir la línea, la voz puede quedarse callada: ocurrió en 4
   de 14 ejecuciones medidas, una muestra pequeña ([ADR 0001
@@ -71,9 +72,11 @@ ajustes que se nombran aquí.
   línea que cae sin motivo indicado ("The voice session closed (transport_closed)."), deja la
   llamada activa, así que tus siguientes palabras lo vuelven a intentar; pulsa **Stop** hasta que el
   límite se reinicie.
-- Un prompt que no se escribe en el compositor (el mensaje de un host, una tarea programada, otro
-  agente y presumiblemente Remote Control) no se registra en la conversación de la voz como palabras
-  tuyas, aunque sí la respuesta de Claude, y no rechaza un turno en curso bajo la pausa
+- Un prompt que Claude Code no marca como escrito en el compositor (una tarea programada, otro
+  agente, un mensaje sin marcar de un host) no se registra en la conversación de la voz como
+  palabras tuyas, aunque sí la respuesta de Claude, y no rechaza un turno en curso bajo la pausa.
+  Un mensaje de un host marcado como de una persona llega al mod como escrito, así que se registra
+  como tuyo, y lo mismo Remote Control si Claude Code lo marca como escrito
   ([SECURITY.md](../../SECURITY.md#what-session-text-can-do) dice qué prompts cuentan como tuyos).
 - Donde el proveedor de Claude Code (Bedrock, Vertex o Foundry) no ofrece el modelo elegido en
   **Summary model**, o la organización no lo permite, ese modelo falla y Haiku 5.5 escribe el
@@ -96,9 +99,7 @@ ajustes que se nombran aquí.
   here." El comando se ejecuta igualmente. La aplicación de escritorio obtiene los comandos de esa
   sesión de una comprobación que ejecuta con los hooks desactivados, por lo que el código del mod,
   que declara `/live`, no se ejecuta ahí; una vez que la sesión está en marcha, la aplicación de
-  escritorio toma la lista de la propia sesión. El mod no tiene arreglo para esto: un archivo de
-  comando estático se listaría como `/livebridge:live`, no como `/live`, y con los hooks
-  desactivados enviaría su texto al modelo en lugar de ejecutar el mod.
+  escritorio toma la lista de la propia sesión.
 - Si una respuesta ha dicho un resultado en espera se juzga por sus palabras, con una lista de
   palabras comunes solo en inglés y ruso
   ([la regla](../../docs/architecture/overview.md#a-result-while-the-line-is-closed)). En otro idioma, un
@@ -110,10 +111,10 @@ ajustes que se nombran aquí.
   esperándote, pero la voz no dice nada de ella y el menú muestra a Claude trabajando,
   así que mira Claude Code si una respuesta parece tardar. `/plugin` nombra los hooks, y las
   versiones recientes de Claude Code también imprimen una línea que dice que un hook se omitió.
-  Las preguntas de Claude siguen llegando a la voz. Los hooks se
-  [midieron](../../docs/adr/0001-platform-findings.md) en un contenedor Linux; lo que hacen la voz y la
-  barra de menús se deduce del código, y no se probó una línea real. El caso de Team y Enterprise
-  viene de la documentación de Claude Code.
+  Las preguntas de Claude siguen llegando a la voz. Que los hooks no se ejecutan ahí se
+  [midió](../../docs/adr/0001-platform-findings.md) en un contenedor Linux, y lo que muestran la voz y
+  el menú se deduce de ello: sin hook, ningún aviso llega a la aplicación. El caso de Team y
+  Enterprise viene de la documentación de Claude Code.
 - Con `allowManagedHooksOnly`, `allowManagedModsOnly` o `disableAllHooks` en los ajustes
   administrados, el mod no se carga y `/live` no funciona. Un administrador puede [instalar el mod
   como propio de la
