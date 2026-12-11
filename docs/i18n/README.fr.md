@@ -112,7 +112,7 @@ compilation depuis les sources et les autorisations ; [Mises à jour](guide.fr.m
 
 - macOS 14 ou ultérieur sur Apple Silicon.
 - Claude Code 2.1.301 ou ultérieur.
-- [Codex CLI](https://github.com/openai/codex) (`codex`, testé avec 0.172.0), installé avec
+- [Codex CLI](https://github.com/openai/codex) (`codex`, testé avec 0.177.1), installé avec
   Homebrew (`brew install --cask codex`) ou npm (`npm install -g @openai/codex`), présent dans le
   `PATH` que votre shell définit dans une fenêtre Terminal, et connecté avec `codex login` à une
   offre ChatGPT dont le Codex inclut la voix (Plus, Pro, Business, Enterprise ou Education, selon

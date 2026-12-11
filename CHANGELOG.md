@@ -6,6 +6,10 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Tested with codex 0.177.1; the README's Requirements name it.
+
 ### Removed
 
 - Settings' voice picker. Since codex 0.174.0 the voice is the one chosen in ChatGPT's voice

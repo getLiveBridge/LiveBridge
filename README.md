@@ -135,7 +135,7 @@ permissions; [Updating](docs/guide.md#updating), [Uninstall](docs/guide.md#unins
 
 - macOS 14 or later on Apple Silicon.
 - Claude Code 2.1.301 or later.
-- [Codex CLI](https://github.com/openai/codex) (`codex`, tested with 0.172.0), installed with
+- [Codex CLI](https://github.com/openai/codex) (`codex`, tested with 0.177.1), installed with
   Homebrew (`brew install --cask codex`) or npm (`npm install -g @openai/codex`), on the `PATH`
   your shell sets in a Terminal window, and signed in with `codex login` to a ChatGPT plan whose
   Codex includes voice (Plus, Pro, Business, Enterprise or Education, per

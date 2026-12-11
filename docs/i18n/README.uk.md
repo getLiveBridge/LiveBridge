@@ -107,7 +107,7 @@ claude plugin install livebridge@livebridge
 
 - macOS 14 або новіша на Apple Silicon.
 - Claude Code 2.1.301 або новіший.
-- [Codex CLI](https://github.com/openai/codex) (`codex`, перевірено з 0.172.0), встановлений через
+- [Codex CLI](https://github.com/openai/codex) (`codex`, перевірено з 0.177.1), встановлений через
   Homebrew (`brew install --cask codex`) або npm (`npm install -g @openai/codex`), у `PATH`,
   який ваша оболонка задає у вікні Terminal, з виконаним входом через `codex login` у план
   ChatGPT, у Codex якого входить голос (Plus, Pro, Business, Enterprise або Education, за
