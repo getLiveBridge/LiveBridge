@@ -69,7 +69,7 @@
 
 <p align="center"><img src="../assets/readme-demo.gif" alt="Розмова з сесією Claude Code через LiveBridge" width="100%"></p>
 
-<p align="center">GIF без звуку: <a href="https://getlivebridge.com/assets/livebridge-demo.mp4">64-секундне демо зі звуком</a> — на getlivebridge.com.</p>
+<p align="center">GIF без звуку: <a href="https://getlivebridge.com/assets/livebridge-demo.mp4">64-секундне демо зі звуком</a> — на getlivebridge.com або <a href="https://youtu.be/NDLqzBbbuI0">на YouTube</a>.</p>
 
 **Локально за задумом.** Жодної телеметрії та жодного власного сервера: LiveBridge — це міст на
 вашому Mac між вашим власним codex і вашим власним Claude Code. Мод спілкується із застосунком через

@@ -69,7 +69,7 @@ session को सौंप देता है। Claude अपने model, to
 
 <p align="center"><img src="../assets/readme-demo.gif" alt="LiveBridge के ज़रिए Claude Code session से बात करना" width="100%"></p>
 
-<p align="center">GIF में आवाज़ नहीं है: <a href="https://getlivebridge.com/assets/livebridge-demo.mp4">आवाज़ के साथ 64 सेकंड का demo</a> getlivebridge.com पर देखें।</p>
+<p align="center">GIF में आवाज़ नहीं है: <a href="https://getlivebridge.com/assets/livebridge-demo.mp4">आवाज़ के साथ 64 सेकंड का demo</a> getlivebridge.com या <a href="https://youtu.be/NDLqzBbbuI0">YouTube</a> पर देखें।</p>
 
 **डिज़ाइन से ही लोकल।** कोई telemetry नहीं और अपना कोई server नहीं: LiveBridge आपके Mac पर आपके अपने
 codex और आपके अपने Claude Code के बीच एक bridge है। mod app से एक Unix socket पर बात करता है, जो ऐसे
