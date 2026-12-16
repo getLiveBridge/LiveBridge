@@ -45,7 +45,7 @@ LiveBridge 与 Claude Code 自带的 `/voice` 以及其他与 Claude 对话的�
 
 <p align="center"><img src="../assets/readme-demo.gif" alt="通过 LiveBridge 与 Claude Code 会话对话" width="100%"></p>
 
-<p align="center">GIF 没有声音：<a href="https://getlivebridge.com/assets/livebridge-demo.mp4">在 getlivebridge.com 观看 64 秒的有声演示</a>。</p>
+<p align="center">GIF 没有声音：<a href="https://getlivebridge.com/assets/livebridge-demo.mp4">在 getlivebridge.com 观看 64 秒的有声演示</a>，或<a href="https://youtu.be/NDLqzBbbuI0">在 YouTube 观看</a>。</p>
 
 **设计上完全本地。** 没有遥测，也没有自己的服务器：LiveBridge 只是你 Mac 上的一座桥，连接你自己的 codex 与你自己的 Claude Code。模组通过 Unix 套接字与应用通信，该套接字位于只有你的用户才能打开的文件夹中，应用每次启动时都会检查这一点，否则拒绝在其中提供服务；应用不监听任何网络端口。你的语音、你在已加入的会话中输入的内容，以及 Claude 的答复和摘要，经你的 codex 发往 OpenAI，且仅在线路打开期间；Claude 的工作经你的 Claude Code 发往 Anthropic。应用自身唯一的流量是：你打开菜单时经你的 codex 读取用量，以及来自 GitHub 的[更新](guide.zh-CN.md#更新应用)，其自动检查可以关闭。[隐私](privacy.zh-CN.md)准确列出了哪些内容会到达 OpenAI，以及发往 GitHub 的每一个请求；[SECURITY.md](../../SECURITY.md) 说明了它能防范什么、不能防范什么。
 

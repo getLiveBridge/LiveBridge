@@ -79,7 +79,7 @@ parler à Claude.
 
 <p align="center"><img src="../assets/readme-demo.gif" alt="Conversation avec une session Claude Code via LiveBridge" width="100%"></p>
 
-<p align="center">Le GIF est muet : <a href="https://getlivebridge.com/assets/livebridge-demo.mp4">regardez la démo de 64 secondes avec le son</a> sur getlivebridge.com.</p>
+<p align="center">Le GIF est muet : <a href="https://getlivebridge.com/assets/livebridge-demo.mp4">regardez la démo de 64 secondes avec le son</a> sur getlivebridge.com ou <a href="https://youtu.be/NDLqzBbbuI0">sur YouTube</a>.</p>
 
 **Local par conception.** Pas de télémétrie et pas de serveur propre : LiveBridge est un pont sur
 votre Mac entre votre propre codex et votre propre Claude Code. Le mod parle à l'application par un
