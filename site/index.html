@@ -209,11 +209,11 @@
 
   <section class="demo" aria-labelledby="demo-title">
     <h2 id="demo-title" class="card-title">A real call, start to finish</h2>
-    <video class="demo-video" controls playsinline preload="none" width="1920" height="1080" poster="assets/livebridge-demo-poster.jpg" aria-label="A real call through LiveBridge: the voice reacts while the speaker talks, the speaker cuts in, Claude Code does the work, and the voice says the result">
-      <source src="assets/livebridge-demo.mp4" type="video/mp4">
-      <a href="assets/livebridge-demo.mp4">Watch the demo</a>
-    </video>
-    <p class="demo-note">The same demo is <a href="https://www.youtube.com/watch?v=NDLqzBbbuI0">on YouTube</a>.</p>
+    <a class="yt-facade demo-video" href="https://www.youtube.com/watch?v=NDLqzBbbuI0" data-embed="https://www.youtube-nocookie.com/embed/NDLqzBbbuI0?autoplay=1" aria-label="Play the demo from YouTube: a real call through LiveBridge, where the voice reacts while the speaker talks, the speaker cuts in, Claude Code does the work, and the voice says the result">
+      <img src="assets/livebridge-demo-poster.jpg" width="1280" height="720" alt="">
+      <span class="yt-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+    </a>
+    <p class="demo-note">The video loads from YouTube only when you press play. <a href="https://www.youtube.com/watch?v=NDLqzBbbuI0">Watch it on YouTube</a></p>
   </section>
 
   <section id="highlights" aria-labelledby="highlights-title">
@@ -413,6 +413,26 @@ claude plugin install livebridge@livebridge</code></pre>
           setTimeout(function () { button.textContent = "Copy"; }, 1600);
         });
       });
+    });
+  }
+
+  // The demo: YouTube's player loads only after a click, so the page asks nothing of Google
+  // before. Without JavaScript the link opens the video on YouTube.
+  var facade = document.querySelector(".yt-facade");
+  if (facade) {
+    facade.addEventListener("click", function (event) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      var frame = document.createElement("iframe");
+      frame.className = "demo-video";
+      frame.title = "LiveBridge demo on YouTube";
+      frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      frame.allowFullscreen = true;
+      // The site sends no referrer, but YouTube's player refuses to play without one.
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.src = facade.dataset.embed;
+      facade.replaceWith(frame);
+      frame.focus();
     });
   }
 </script>
