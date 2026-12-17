@@ -636,3 +636,16 @@ main > section.demo > .card-title {
     width: 100%;
   }
 }
+
+/* The demo's YouTube link and the FAQ's pointer to the README. */
+
+.demo-note {
+  margin: 16px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+#faq > .more {
+  margin: 40px 0 0;
+  color: var(--muted);
+}

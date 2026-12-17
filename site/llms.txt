@@ -12,3 +12,7 @@ It needs macOS 14 or later on Apple Silicon, Claude Code and OpenAI's codex CLI 
 - [Known limitations](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/docs/known-limitations.md): what it does not do, with the record behind each measured item
 - [Privacy](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/docs/privacy.md): what reaches OpenAI and GitHub, and what stays on the Mac
 - [Security policy and threat model](https://raw.githubusercontent.com/getLiveBridge/LiveBridge/main/SECURITY.md): the one control against unwanted actions, and what an update checks
+
+## Demo
+
+- [Demo video on YouTube](https://www.youtube.com/watch?v=NDLqzBbbuI0): a real call through LiveBridge, start to finish, with sound
