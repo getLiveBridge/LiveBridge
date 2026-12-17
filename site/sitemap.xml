@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- lastmod: the time of the last commit that changed site/index.html, in UTC. Update it with the page. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://getlivebridge.com/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-11T18:28:06Z</lastmod>
   </url>
 </urlset>
