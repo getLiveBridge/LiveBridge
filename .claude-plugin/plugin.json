@@ -8,12 +8,14 @@
   },
   "homepage": "https://getlivebridge.com",
   "repository": "https://github.com/getLiveBridge/LiveBridge",
+  "documentationUrl": "https://github.com/getLiveBridge/LiveBridge#readme",
+  "supportUrl": "https://github.com/getLiveBridge/LiveBridge/issues",
+  "privacyPolicyUrl": "https://github.com/getLiveBridge/LiveBridge/blob/main/docs/privacy.md",
   "license": "MIT",
   "keywords": [
     "voice",
     "claude-code",
     "macos",
     "setup"
-  ],
-  "icon": "./icon.png"
+  ]
 }
