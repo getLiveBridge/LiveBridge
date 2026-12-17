@@ -18,16 +18,16 @@ problem() {
 sh "$root/scripts/build-directory.sh" 9.8.7 "$out"
 
 files=$(cd "$out" && find . -type f | LC_ALL=C sort)
-wanted='./.claude-plugin/plugin.json
+wanted='./.claude-plugin/icon.png
+./.claude-plugin/plugin.json
 ./LICENSE
 ./README.md
-./icon.png
 ./skills/livebridge-setup/SKILL.md'
 [ "$files" = "$wanted" ] || problem "the directory plugin holds $(echo $files), not $(echo $wanted)"
 
 manifest=$(node -p "const m = require('$out/.claude-plugin/plugin.json');
-  [m.name, m.version, m.license, m.icon, m.dependencies].join(' ')")
-[ "$manifest" = 'livebridge-setup 9.8.7 MIT ./icon.png ' ] ||
+  [m.name, m.version, m.license, m.privacyPolicyUrl, m.dependencies].join(' ')")
+[ "$manifest" = 'livebridge-setup 9.8.7 MIT https://github.com/getLiveBridge/LiveBridge/blob/main/docs/privacy.md ' ] ||
   problem "plugin.json says $manifest"
 
 fenced() { awk '/^[ \t]*```/ { inside = !inside; next } inside { sub(/^[ \t]+/, ""); print }' "$1"; }
