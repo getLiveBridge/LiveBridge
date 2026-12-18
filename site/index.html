@@ -37,6 +37,7 @@
         "name": "LiveBridge",
         "description": "LiveBridge is a free, open-source macOS menu bar app for talking to Claude Code by voice: GPT-Live holds the conversation on your ChatGPT plan, and your open Claude Code session does the work.",
         "applicationCategory": "DeveloperApplication",
+        "softwareVersion": "1.0.0",
         "operatingSystem": "macOS 14 or later on Apple Silicon",
         "url": "https://getlivebridge.com/",
         "downloadUrl": "https://github.com/getLiveBridge/LiveBridge/releases/latest/download/LiveBridge.dmg",
@@ -332,32 +333,32 @@ claude plugin install livebridge@livebridge</code></pre>
 
   <section id="faq" aria-labelledby="faq-title">
     <h2 id="faq-title">FAQ</h2>
-    <dl class="highlights">
+    <div class="highlights">
       <div>
-        <dt>Does it need an OpenAI API key, or cost extra?</dt>
-        <dd>No API key, and no bill of its own. LiveBridge is free; the voice runs through codex on your ChatGPT login, so its minutes count against your ChatGPT plan’s Codex usage, which needs a plan whose Codex includes voice. Claude’s work counts against your Claude usage as usual. The line closes in silence to save minutes.</dd>
+        <h3 id="api-key-cost">Does it need an OpenAI API key, or cost extra?</h3>
+        <p>No API key, and no bill of its own. LiveBridge is free; the voice runs through codex on your ChatGPT login, so its minutes count against your ChatGPT plan’s Codex usage, which needs a plan whose Codex includes voice. Claude’s work counts against your Claude usage as usual. The line closes in silence to save minutes.</p>
       </div>
       <div>
-        <dt>Does LiveBridge work in the Claude desktop app?</dt>
-        <dd>Yes, in the Code tab: a Claude Code session there loads the mod, and <code>/live</code> joins it to LiveBridge as in a terminal. In a session whose Claude Code process has not started yet, the app can show “/live isn’t a command here.”; the command still runs.</dd>
+        <h3 id="claude-desktop-app">Does LiveBridge work in the Claude desktop app?</h3>
+        <p>Yes, in the Code tab: a Claude Code session there loads the mod, and <code>/live</code> joins it to LiveBridge as in a terminal. In a session whose Claude Code process has not started yet, the app can show “/live isn’t a command here.”; the command still runs.</p>
       </div>
       <div>
-        <dt>Does it work on Windows, Linux or an Intel Mac?</dt>
-        <dd>No. LiveBridge runs on macOS 14 or later on Apple Silicon; the app and the mod are both tied to macOS today.</dd>
+        <h3 id="windows-linux-intel">Does it work on Windows, Linux or an Intel Mac?</h3>
+        <p>No. LiveBridge runs on macOS 14 or later on Apple Silicon; the app and the mod are both tied to macOS today.</p>
       </div>
       <div>
-        <dt>Is LiveBridge an official Anthropic or OpenAI product?</dt>
-        <dd>No. It is an independent open-source project, not affiliated with, endorsed by or supported by Anthropic or OpenAI. It runs your own Claude Code and your own codex, signed in with your own accounts.</dd>
+        <h3 id="official-product">Is LiveBridge an official Anthropic or OpenAI product?</h3>
+        <p>No. It is an independent open-source project, not affiliated with, endorsed by or supported by Anthropic or OpenAI. It runs your own Claude Code and your own codex, signed in with your own accounts.</p>
       </div>
       <div>
-        <dt>Does it answer Claude Code’s permission prompts?</dt>
-        <dd>No. LiveBridge has no code that answers a permission prompt: Claude runs each voice request under the session’s own permission mode, and a prompt waits in Claude Code until you answer it at the keyboard. The voice is told when a prompt waits, and may not say so.</dd>
+        <h3 id="permission-prompts">Does it answer Claude Code’s permission prompts?</h3>
+        <p>No. LiveBridge has no code that answers a permission prompt: Claude runs each voice request under the session’s own permission mode, and a prompt waits in Claude Code until you answer it at the keyboard. The voice is told when a prompt waits, and may not say so.</p>
       </div>
       <div>
-        <dt>Is my microphone audio sent all the time?</dt>
-        <dd>No. While the line is closed, a sound-level detector runs on your Mac and nothing is sent. The line opens for any sound over its threshold, your voice or a TV alike, and sends audio from 2 seconds before that sound; it also opens for Claude’s answer to a request you handed off, a question or a permission notice, and sends audio from then. Either way it sends what the microphone hears until it closes, whether or not you are there. While muted, LiveBridge holds no microphone.</dd>
+        <h3 id="microphone-audio">Is my microphone audio sent all the time?</h3>
+        <p>No. While the line is closed, a sound-level detector runs on your Mac and nothing is sent. The line opens for any sound over its threshold, your voice or a TV alike, and sends audio from 2 seconds before that sound; it also opens for Claude’s answer to a request you handed off, a question or a permission notice, and sends audio from then. Either way it sends what the microphone hears until it closes, whether or not you are there. While muted, LiveBridge holds no microphone.</p>
       </div>
-    </dl>
+    </div>
     <p class="more">More questions and answers are in the README’s <a href="https://github.com/getLiveBridge/LiveBridge#faq">FAQ</a>.</p>
   </section>
 
