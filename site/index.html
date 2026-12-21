@@ -210,7 +210,24 @@
 
 <main id="main">
 
-  <section class="demo" aria-labelledby="demo-title">
+  <section id="sounds" class="demo" aria-labelledby="sounds-title demo-title">
+    <h2 id="sounds-title" class="card-title">Listen to the two sounds</h2>
+    <div class="cues">
+      <div class="cue">
+        <h3 id="queued">Request queued <small>0.47 s</small></h3>
+        <p>Three taps fade away. Your request is in the queue for Claude, who may still be busy.</p>
+        <audio controls preload="none" aria-labelledby="queued" src="assets/handoff.wav">
+          <a href="assets/handoff.wav">Listen to the request sound</a>
+        </audio>
+      </div>
+      <div class="cue">
+        <h3 id="answered">Answer back <small>0.82 s</small></h3>
+        <p>The taps grow louder, then a note rings. If someone is speaking when the answer arrives, the app skips this cue.</p>
+        <audio controls preload="none" aria-labelledby="answered" src="assets/chime.wav">
+          <a href="assets/chime.wav">Listen to the answer sound</a>
+        </audio>
+      </div>
+    </div>
     <h2 id="demo-title" class="card-title">A real call, start to finish</h2>
     <a class="yt-facade demo-video" href="https://www.youtube.com/watch?v=NDLqzBbbuI0" data-embed="https://www.youtube-nocookie.com/embed/NDLqzBbbuI0?autoplay=1" aria-label="Play the demo from YouTube: a real call through LiveBridge, where the voice reacts while the speaker talks, the speaker cuts in, Claude Code does the work, and the voice says the result">
       <img src="assets/livebridge-demo-poster.jpg" width="1280" height="720" alt="">
