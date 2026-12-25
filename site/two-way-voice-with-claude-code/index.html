@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How do I have a two-way voice conversation with Claude Code?</title>
+  <meta name="description" content="Claude Code’s /voice, the desktop app’s voice call, read-aloud, open-source tools and ChatGPT Voice side by side: who speaks back, what each needs, where audio goes.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1f5d65">
+  <link rel="canonical" href="https://getlivebridge.com/two-way-voice-with-claude-code/">
+  <link rel="icon" href="/assets/favicon.ico" sizes="any">
+  <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/style.css">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="LiveBridge">
+  <meta property="og:url" content="https://getlivebridge.com/two-way-voice-with-claude-code/">
+  <meta property="og:title" content="How do I have a two-way voice conversation with Claude Code?">
+  <meta property="og:description" content="Claude Code’s /voice, the desktop app’s voice call, read-aloud, open-source tools and ChatGPT Voice side by side: who speaks back, what each needs, where audio goes.">
+  <meta property="og:image" content="https://getlivebridge.com/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="The LiveBridge icon and the line: Talk to your Claude Code sessions out loud.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "@id": "https://getlivebridge.com/two-way-voice-with-claude-code/#article",
+        "headline": "How do I have a two-way voice conversation with Claude Code?",
+        "description": "Claude Code’s /voice, the desktop app’s voice call, read-aloud, open-source tools and ChatGPT Voice side by side: who speaks back, what each needs, where audio goes.",
+        "url": "https://getlivebridge.com/two-way-voice-with-claude-code/",
+        "mainEntityOfPage": "https://getlivebridge.com/two-way-voice-with-claude-code/",
+        "inLanguage": "en",
+        "datePublished": "2026-12-25",
+        "dateModified": "2026-12-25",
+        "image": "https://getlivebridge.com/assets/social-preview.png",
+        "author": {
+          "@type": "Person",
+          "name": "Mikhail Nezhinsky",
+          "url": "https://github.com/Nezhinskiy"
+        },
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "LiveBridge",
+          "url": "https://getlivebridge.com/"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "LiveBridge",
+            "item": "https://getlivebridge.com/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Two-way voice with Claude Code",
+            "item": "https://getlivebridge.com/two-way-voice-with-claude-code/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="top" aria-label="Site">
+  <a class="brand" href="/"><img src="/assets/icon.png" width="32" height="32" alt="">LiveBridge</a>
+  <a href="/#install">Install</a>
+  <a href="https://github.com/getLiveBridge/LiveBridge">GitHub</a>
+</nav>
+
+<main id="main" class="guide">
+  <header>
+    <h1>How do I have a two-way voice conversation with Claude Code?</h1>
+    <p class="guide-lede">Look for the <strong>Talk to Claude</strong> button in the Code tab of Claude’s desktop app: it starts a spoken call with your session. The command <code>/voice</code> is something else. It types what you say, and Claude answers in text. For a spoken conversation in a terminal session you need an extra tool.</p>
+    <p class="guide-meta"><time datetime="2026-12-25">25 December 2026</time> · by <a href="https://github.com/Nezhinskiy">Mikhail Nezhinsky</a>, who makes <a href="/">LiveBridge</a>, one of the tools below. What this page says about the other products comes from their own documentation, read on this date. It is not a test of them.</p>
+  </header>
+
+  <section aria-labelledby="built-in">
+    <h2 id="built-in">What is built in, and when it is enough</h2>
+
+    <h3>You want to speak instead of type: <code>/voice</code></h3>
+    <p>Type <code>/voice</code> in Claude Code, then hold <kbd>Space</kbd> and speak. The words appear in the prompt, and you can correct them before you press <kbd>Enter</kbd>. With <code>/voice tap</code>, one tap starts the recording and the next one sends it. <a href="https://code.claude.com/docs/en/voice-dictation">Anthropic’s page</a> says that it is tuned for coding words, needs a claude.ai account, and does not count toward your usage limits.</p>
+    <p>This is enough if you sit at the screen and read the answers anyway.</p>
+
+    <h3>You want Claude to answer aloud: the voice call</h3>
+    <p>In the desktop app’s Code tab, <a href="https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call">the <strong>Talk to Claude</strong> button</a> starts a call. Claude answers out loud and passes your requests to the session. You answer permission prompts and approve plans on screen. The call is in public beta on the Pro, Max, Ultra and Team plans, and you have it only if you see the button. The same button can appear in cloud sessions, on claude.ai/code and in <a href="https://code.claude.com/docs/en/mobile">the mobile app</a>.</p>
+    <p>If you have the button and work in the desktop app, try this first. There is nothing to install.</p>
+
+    <h3>You only want to hear the answers: your Mac can read them</h3>
+    <p>Turn on <a href="https://support.apple.com/guide/mac-help/have-your-mac-speak-text-thats-on-the-screen-mh27448/mac">Speak selection</a> in the Accessibility settings, select an answer and press <kbd>Option</kbd>-<kbd>Esc</kbd>. To have every answer read without a key, add a <a href="https://code.claude.com/docs/en/hooks#stop">Stop hook</a> to <code>~/.claude/settings.json</code>. It gives Claude’s last message to the Mac’s <code>say</code> command:</p>
+    <div class="code code-short">
+      <pre tabindex="0" aria-label="Stop hook that reads each answer aloud"><code>{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.last_assistant_message//empty' | say",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+    </div>
+    <p>If the file already has <code>hooks</code>, add the <code>Stop</code> part to them. The hook reads everything, code and symbols included, so it suits short answers. <code>killall say</code> stops it. If your Mac has no <code>jq</code>, install it with <code>brew install jq</code>.</p>
+  </section>
+
+  <section aria-labelledby="kinds">
+    <h2 id="kinds">Three kinds of voice tool</h2>
+    <ul class="plain">
+      <li><strong>Dictation</strong> goes one way: you speak, and text lands in the prompt. <code>/voice</code>, the Mac’s Dictation and dictation apps do this.</li>
+      <li><strong>Read-aloud</strong> goes the other way: Claude’s written answer is spoken. You hear when it is done, but talking back is a separate step.</li>
+      <li><strong>Conversation</strong> goes both ways. Some tools pass each sentence to Claude and speak its reply. Others put a second voice model in between. It talks with you while Claude works and passes on what you decide. That voice can also get something wrong between you and Claude.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="table">
+    <h2 id="table">Side by side</h2>
+    <div class="compare" role="region" aria-labelledby="table" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Option</th><th scope="col">What it does</th><th scope="col">Speaks back</th><th scope="col">You need</th><th scope="col">Where your voice goes</th><th scope="col">Runs on</th><th scope="col">Know before you start</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><a href="https://code.claude.com/docs/en/voice-dictation">Claude Code <code>/voice</code></a></th>
+            <td data-label="What it does">Dictation into the prompt</td>
+            <td data-label="Speaks back">No</td>
+            <td data-label="You need">A claude.ai account; not an API key, Bedrock or another provider</td>
+            <td data-label="Where your voice goes">Anthropic, to be transcribed</td>
+            <td data-label="Runs on">macOS, Linux, Windows; terminal and VS Code</td>
+            <td data-label="Know before you start">Not in cloud or SSH sessions</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call">Voice call in Claude’s own apps</a></th>
+            <td data-label="What it does">Conversation that passes requests to the session</td>
+            <td data-label="Speaks back">Yes</td>
+            <td data-label="You need">A Pro, Max, Ultra or Team plan</td>
+            <td data-label="Where your voice goes">The page does not say</td>
+            <td data-label="Runs on">The Code tab of the desktop app; cloud sessions on claude.ai/code and in the mobile app</td>
+            <td data-label="Know before you start">Public beta: only if you see the button. You answer permission prompts on screen</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://support.apple.com/guide/mac-help/use-dictation-mh40584/mac">The Mac’s own Dictation and Speak selection</a></th>
+            <td data-label="What it does">Dictation, and reading selected text aloud</td>
+            <td data-label="Speaks back">Yes, what you select</td>
+            <td data-label="You need">Nothing</td>
+            <td data-label="Where your voice goes">On the Mac or to Apple: <a href="https://www.apple.com/legal/privacy/data/en/ask-siri-dictation/">Keyboard settings say which</a></td>
+            <td data-label="Runs on">macOS, any app</td>
+            <td data-label="Know before you start">Two separate features; you start each one by hand</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/michalstrnadel/flowcode-app">flowcode</a></th>
+            <td data-label="What it does">Reads each reply aloud; hold a key to dictate</td>
+            <td data-label="Speaks back">Yes</td>
+            <td data-label="You need">No account; you build it from source</td>
+            <td data-label="Where your voice goes">Stays on the Mac</td>
+            <td data-label="Runs on">macOS 14+, Apple Silicon; terminal and Claude’s desktop app</td>
+            <td data-label="Know before you start">Its README: not a hands-free conversation yet. English and Czech</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/mbailey/voicemode">VoiceMode</a></th>
+            <td data-label="What it does">Conversation through an MCP server</td>
+            <td data-label="Speaks back">Yes</td>
+            <td data-label="You need">Local speech services, or an OpenAI API key</td>
+            <td data-label="Where your voice goes">Stays local with Whisper and Kokoro; to OpenAI with a key</td>
+            <td data-label="Runs on">Linux, macOS, Windows</td>
+            <td data-label="Know before you start">Local use means installing the speech services</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/johnmatthewtennant/mcp-voice-hooks">Voice Mode for Claude Code (mcp-voice-hooks)</a></th>
+            <td data-label="What it does">Hands-free conversation through a browser page</td>
+            <td data-label="Speaks back">Yes, if you turn it on</td>
+            <td data-label="You need">No API key</td>
+            <td data-label="Where your voice goes">Handled by the browser</td>
+            <td data-label="Runs on">macOS, with Chrome or Safari</td>
+            <td data-label="Know before you start">Its README: no spoken notice when a background agent finishes</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/softcery/claude-code-voice-relay">voice-relay</a></th>
+            <td data-label="What it does">A voice agent between you and several sessions</td>
+            <td data-label="Speaks back">Yes, with progress</td>
+            <td data-label="You need">ElevenLabs and OpenRouter keys by default, or engines on your computer</td>
+            <td data-label="Where your voice goes">The services you choose, or your computer</td>
+            <td data-label="Runs on">macOS, Linux, Windows; Claude Code 2.1.303+</td>
+            <td data-label="Know before you start">You answer permission prompts on screen; headphones recommended</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://learn.chatgpt.com/docs/features/voice">ChatGPT Voice on the desktop</a></th>
+            <td data-label="What it does">Conversation with ChatGPT and Codex tasks</td>
+            <td data-label="Speaks back">Yes</td>
+            <td data-label="You need">ChatGPT Plus, Pro, Business, Edu or Enterprise</td>
+            <td data-label="Where your voice goes">OpenAI</td>
+            <td data-label="Runs on">The ChatGPT desktop app; Codex on iOS once paired</td>
+            <td data-label="Know before you start">Its page describes ChatGPT and Codex tasks, not Claude Code</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://github.com/getLiveBridge/LiveBridge#requirements">LiveBridge, which I make</a></th>
+            <td data-label="What it does">Conversation with GPT-Live, which hands your requests to the session</td>
+            <td data-label="Speaks back">Yes</td>
+            <td data-label="You need">A ChatGPT plan whose Codex includes voice, and the codex CLI; no API key</td>
+            <td data-label="Where your voice goes">OpenAI, while the line is open</td>
+            <td data-label="Runs on">Only macOS 14+ on Apple Silicon; Claude Code 2.1.301+</td>
+            <td data-label="Know before you start">Unofficial, on an experimental codex API that a release can break. <a href="#livebridge">More below</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="aside">These are examples of each kind, not a full list. Whatever carries your voice, Claude Code still sends its own work to the model provider you use.</p>
+  </section>
+
+  <section aria-labelledby="chatgpt">
+    <h2 id="chatgpt">Can I use ChatGPT’s voice with Claude Code?</h2>
+    <p>Not directly, as far as its documentation says. <a href="https://learn.chatgpt.com/docs/features/voice">ChatGPT Voice on the desktop</a> can start tasks, check them and steer them, but those are ChatGPT and Codex tasks. If you use Codex, that is the built-in way to talk to it.</p>
+    <p>OpenAI’s <a href="https://learn.chatgpt.com/docs/features/skydive">Skydive</a> operates the apps on your screen by voice. Its page does not mention Claude Code. It comes with ChatGPT Pro, outside the European Economic Area, the United Kingdom and Switzerland, and with Business Premium seats.</p>
+    <p>LiveBridge takes another way. It opens a GPT-Live voice through OpenAI’s codex CLI on your ChatGPT login, and passes your requests to your Claude Code session.</p>
+  </section>
+
+  <section aria-labelledby="which">
+    <h2 id="which">Which one fits</h2>
+    <ul class="plain">
+      <li><strong>You read the answers yourself:</strong> <code>/voice</code>.</li>
+      <li><strong>You work in Claude’s desktop app and see the button:</strong> the voice call.</li>
+      <li><strong>Nothing you say may leave the computer:</strong> flowcode, or VoiceMode with local speech services.</li>
+      <li><strong>You use Linux or Windows and want a conversation:</strong> VoiceMode or voice-relay.</li>
+      <li><strong>You want no account and no key for the voice, on a Mac:</strong> mcp-voice-hooks, or flowcode for read-aloud and dictation.</li>
+      <li><strong>You have a Mac and a ChatGPT plan with Codex voice, and want to talk things over before Claude starts:</strong> LiveBridge.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="livebridge">
+    <h2 id="livebridge">What LiveBridge does, and what it cannot do</h2>
+    <p><a href="/">LiveBridge</a> is a free, open-source menu bar app. You type <code>/live</code> in a session, in a terminal or in the desktop app’s Code tab, and talk. The voice listens while it speaks, so you can cut in. When you have decided, it hands Claude your own words. The line closes when the talk goes quiet, and Claude’s answer opens it again.</p>
+    <ul class="plain">
+      <li>It runs only on a Mac with Apple Silicon and macOS 14 or later.</li>
+      <li>It needs a ChatGPT plan whose Codex includes voice. The minutes count against that plan, and at its limit the voice stops until the limit resets.</li>
+      <li>Your voice, what you type in a joined session, and Claude’s answers go to OpenAI while the line is open. Any sound that is loud enough opens it.</li>
+      <li>The voice can say that it is looking and pass nothing on. It can stay silent when an answer arrives; a sound then tells you that the answer waits.</li>
+      <li>It may not mention that Claude waits for a permission, and it never answers one. You do that in Claude Code.</li>
+      <li>It is unofficial: not affiliated with, endorsed by or supported by Anthropic or OpenAI. It uses codex’s experimental realtime API, and a codex release can break it.</li>
+    </ul>
+    <p>The <a href="https://github.com/getLiveBridge/LiveBridge/blob/main/docs/known-limitations.md">known limitations</a> have the details.</p>
+    <p><a class="button tertiary" href="/#install">Install LiveBridge</a></p>
+  </section>
+</main>
+
+<footer class="footer">
+  <nav aria-label="Project links">
+    <ul>
+      <li><a href="/">LiveBridge</a></li>
+      <li><a href="https://github.com/getLiveBridge/LiveBridge">GitHub</a></li>
+      <li><a href="https://github.com/getLiveBridge/LiveBridge#privacy">Privacy</a></li>
+      <li><a href="https://github.com/getLiveBridge/LiveBridge#known-limitations">Known limitations</a></li>
+    </ul>
+  </nav>
+  <p>LiveBridge is an unofficial project, not affiliated with, endorsed by or supported by Anthropic or OpenAI. Something here out of date? <a href="https://github.com/getLiveBridge/LiveBridge/issues/new/choose">Open an issue</a>.</p>
+</footer>
+</body>
+</html>
