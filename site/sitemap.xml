@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- lastmod: the time of the last commit that changed site/index.html, in UTC. Update it with the page. -->
+<!-- lastmod: the time of the last commit that changed the page, in UTC. Update it with the page. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://getlivebridge.com/</loc>
-    <lastmod>2026-12-25T15:49:17Z</lastmod>
+    <lastmod>2026-12-25T19:56:58Z</lastmod>
+  </url>
+  <url>
+    <loc>https://getlivebridge.com/two-way-voice-with-claude-code/</loc>
+    <lastmod>2026-12-25T20:30:26Z</lastmod>
   </url>
 </urlset>
