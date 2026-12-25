@@ -89,7 +89,7 @@
     <h2 id="built-in">What is built in, and when it is enough</h2>
 
     <h3>You want to speak instead of type: <code>/voice</code></h3>
-    <p>Type <code>/voice</code> in Claude Code, then hold <kbd>Space</kbd> and speak. The words appear in the prompt, and you can correct them before you press <kbd>Enter</kbd>. With <code>/voice tap</code>, one tap starts the recording and the next one sends it. <a href="https://code.claude.com/docs/en/voice-dictation">Anthropic’s page</a> says that it is tuned for coding words, needs a claude.ai account, and does not count toward your usage limits.</p>
+    <p>Type <code>/voice</code> in Claude Code to turn it on, then hold <kbd>Space</kbd> and speak. The words appear in the prompt, and you can correct them before you press <kbd>Enter</kbd>. With <code>/voice tap</code>, one tap starts the recording and the next one sends it, if you said at least three words. <a href="https://code.claude.com/docs/en/voice-dictation">Anthropic’s page</a> says that it is tuned for coding words, needs a claude.ai account, and does not count toward your usage limits.</p>
     <p>This is enough if you sit at the screen and read the answers anyway.</p>
 
     <h3>You want Claude to answer aloud: the voice call</h3>
@@ -149,9 +149,9 @@
             <td data-label="What it does">Conversation that passes requests to the session</td>
             <td data-label="Speaks back">Yes</td>
             <td data-label="You need">A Pro, Max, Ultra or Team plan</td>
-            <td data-label="Where your voice goes">The page does not say</td>
+            <td data-label="Where your voice goes">Its page does not say. Of voice conversations in general, <a href="https://support.claude.com/en/articles/11101966-use-voice-mode">Anthropic’s help</a> says that the audio is not kept by default</td>
             <td data-label="Runs on">The Code tab of the desktop app; cloud sessions on claude.ai/code and in the mobile app</td>
-            <td data-label="Know before you start">Public beta: only if you see the button. You answer permission prompts on screen</td>
+            <td data-label="Know before you start">Public beta: only if you see the button, and a Team owner can turn it off. You answer permission prompts on screen</td>
           </tr>
           <tr>
             <th scope="row"><a href="https://support.apple.com/guide/mac-help/use-dictation-mh40584/mac">The Mac’s own Dictation and Speak selection</a></th>
@@ -167,7 +167,7 @@
             <td data-label="What it does">Reads each reply aloud; hold a key to dictate</td>
             <td data-label="Speaks back">Yes</td>
             <td data-label="You need">No account; you build it from source</td>
-            <td data-label="Where your voice goes">Stays on the Mac</td>
+            <td data-label="Where your voice goes">The audio stays on the Mac</td>
             <td data-label="Runs on">macOS 14+, Apple Silicon; terminal and Claude’s desktop app</td>
             <td data-label="Know before you start">Its README: not a hands-free conversation yet. English and Czech</td>
           </tr>
@@ -176,7 +176,7 @@
             <td data-label="What it does">Conversation through an MCP server</td>
             <td data-label="Speaks back">Yes</td>
             <td data-label="You need">Local speech services, or an OpenAI API key</td>
-            <td data-label="Where your voice goes">Stays local with Whisper and Kokoro; to OpenAI with a key</td>
+            <td data-label="Where your voice goes">The audio stays local with Whisper and Kokoro; it goes to OpenAI with a key</td>
             <td data-label="Runs on">Linux, macOS, Windows</td>
             <td data-label="Know before you start">Local use means installing the speech services</td>
           </tr>
@@ -199,10 +199,28 @@
             <td data-label="Know before you start">You answer permission prompts on screen; headphones recommended</td>
           </tr>
           <tr>
+            <th scope="row"><a href="https://happy.engineering/docs/features/voice-coding-with-claude-code/">Happy</a></th>
+            <td data-label="What it does">A voice agent on your phone passes requests to a session and reports back</td>
+            <td data-label="Speaks back">Yes</td>
+            <td data-label="You need">Its phone app, and Happy on your computer. 20 free minutes every 30 days, then a subscription or your own ElevenLabs agent</td>
+            <td data-label="Where your voice goes">ElevenLabs</td>
+            <td data-label="Runs on">iPhone and Android; the session runs on your computer</td>
+            <td data-label="Know before you start">It reads permission requests aloud and answers them on your word. <a href="https://happy.engineering/voice/#gpt-live-on-happy-desktop">Calls in its desktop app</a> are experimental</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="https://voicehook.ai/guides/talk-to-claude-code-by-voice">voicehook</a></th>
+            <td data-label="What it does">A call in the browser that Claude Code joins</td>
+            <td data-label="Speaks back">Yes</td>
+            <td data-label="You need">No account and no install. About 10 free minutes a day, then prepaid credit</td>
+            <td data-label="Where your voice goes">Its server, then <a href="https://voicehook.ai/privacy">Deepgram or Google</a></td>
+            <td data-label="Runs on">A browser; also works with Codex, Cursor and others</td>
+            <td data-label="Know before you start">You paste an invite into Claude Code, which then follows the service’s instructions</td>
+          </tr>
+          <tr>
             <th scope="row"><a href="https://learn.chatgpt.com/docs/features/voice">ChatGPT Voice on the desktop</a></th>
             <td data-label="What it does">Conversation with ChatGPT and Codex tasks</td>
             <td data-label="Speaks back">Yes</td>
-            <td data-label="You need">ChatGPT Plus, Pro, Business, Edu or Enterprise</td>
+            <td data-label="You need">ChatGPT Plus, Pro, Business, Edu or Enterprise; rollout and workspace settings decide too</td>
             <td data-label="Where your voice goes">OpenAI</td>
             <td data-label="Runs on">The ChatGPT desktop app; Codex on iOS once paired</td>
             <td data-label="Know before you start">Its page describes ChatGPT and Codex tasks, not Claude Code</td>
@@ -212,21 +230,21 @@
             <td data-label="What it does">Conversation with GPT-Live, which hands your requests to the session</td>
             <td data-label="Speaks back">Yes</td>
             <td data-label="You need">A ChatGPT plan whose Codex includes voice, and the codex CLI; no API key</td>
-            <td data-label="Where your voice goes">OpenAI, while the line is open</td>
+            <td data-label="Where your voice goes">OpenAI, while the line is open, together with text from the session</td>
             <td data-label="Runs on">Only macOS 14+ on Apple Silicon; Claude Code 2.1.301+</td>
-            <td data-label="Know before you start">Unofficial, on an experimental codex API that a release can break. <a href="#livebridge">More below</a></td>
+            <td data-label="Know before you start">You answer permission prompts in Claude Code. Unofficial, on an experimental codex API that a release can break. <a href="#livebridge">More below</a></td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p class="aside">These are examples of each kind, not a full list. Whatever carries your voice, Claude Code still sends its own work to the model provider you use.</p>
+    <p class="aside">These are examples of each kind, not a full list. Whatever carries your voice, your request reaches Claude Code as text, and Claude Code sends it to the model provider you use.</p>
   </section>
 
   <section aria-labelledby="chatgpt">
     <h2 id="chatgpt">Can I use ChatGPT’s voice with Claude Code?</h2>
     <p>Not directly, as far as its documentation says. <a href="https://learn.chatgpt.com/docs/features/voice">ChatGPT Voice on the desktop</a> can start tasks, check them and steer them, but those are ChatGPT and Codex tasks. If you use Codex, that is the built-in way to talk to it.</p>
     <p>OpenAI’s <a href="https://learn.chatgpt.com/docs/features/skydive">Skydive</a> operates the apps on your screen by voice. Its page does not mention Claude Code. It comes with ChatGPT Pro, outside the European Economic Area, the United Kingdom and Switzerland, and with Business Premium seats.</p>
-    <p>LiveBridge takes another way. It opens a GPT-Live voice through OpenAI’s codex CLI on your ChatGPT login, and passes your requests to your Claude Code session.</p>
+    <p>Two tools put the same kind of voice, OpenAI’s GPT-Live, next to Claude Code. Happy’s desktop app has an <a href="https://happy.engineering/voice/#gpt-live-on-happy-desktop">experimental voice call</a> on a ChatGPT plan or an API key. It moves around the app and writes a message, and you press Send. LiveBridge opens a GPT-Live voice through OpenAI’s codex CLI on your ChatGPT login, and passes your requests to your Claude Code session.</p>
   </section>
 
   <section aria-labelledby="which">
@@ -234,22 +252,27 @@
     <ul class="plain">
       <li><strong>You read the answers yourself:</strong> <code>/voice</code>.</li>
       <li><strong>You work in Claude’s desktop app and see the button:</strong> the voice call.</li>
-      <li><strong>Nothing you say may leave the computer:</strong> flowcode, or VoiceMode with local speech services.</li>
-      <li><strong>You use Linux or Windows and want a conversation:</strong> VoiceMode or voice-relay.</li>
-      <li><strong>You want no account and no key for the voice, on a Mac:</strong> mcp-voice-hooks, or flowcode for read-aloud and dictation.</li>
+      <li><strong>You want to talk from your phone, or allow permission requests by voice:</strong> Happy. For cloud sessions, look for the button in Claude’s mobile app too.</li>
+      <li><strong>The recording of your voice must stay on the computer:</strong> flowcode, VoiceMode with local speech services, or voice-relay with local engines. Your words still go to Claude’s model provider as text, as if you had typed them.</li>
+      <li><strong>You use Linux or Windows and want a conversation:</strong> VoiceMode, voice-relay, Happy or voicehook.</li>
+      <li><strong>You want no account and no key for the voice, on a Mac:</strong> mcp-voice-hooks, VoiceMode with local speech services, voice-relay with local engines, or flowcode for read-aloud and dictation.</li>
+      <li><strong>You want to try a conversation without installing anything:</strong> voicehook.</li>
       <li><strong>You have a Mac and a ChatGPT plan with Codex voice, and want to talk things over before Claude starts:</strong> LiveBridge.</li>
     </ul>
   </section>
 
   <section aria-labelledby="livebridge">
     <h2 id="livebridge">What LiveBridge does, and what it cannot do</h2>
-    <p><a href="/">LiveBridge</a> is a free, open-source menu bar app. You type <code>/live</code> in a session, in a terminal or in the desktop app’s Code tab, and talk. The voice listens while it speaks, so you can cut in. When you have decided, it hands Claude your own words. The line closes when the talk goes quiet, and Claude’s answer opens it again.</p>
+    <p><a href="/">LiveBridge</a> is a free, open-source menu bar app. You type <code>/live</code> in a session, in a terminal or in the desktop app’s Code tab, and talk. The voice listens while it speaks, so you can cut in. It hands your requests to Claude in your own words. The line closes when the talk goes quiet, and Claude’s answer opens it again.</p>
     <ul class="plain">
       <li>It runs only on a Mac with Apple Silicon and macOS 14 or later.</li>
       <li>It needs a ChatGPT plan whose Codex includes voice. The minutes count against that plan, and at its limit the voice stops until the limit resets.</li>
-      <li>Your voice, what you type in a joined session, and Claude’s answers go to OpenAI while the line is open. Any sound that is loud enough opens it.</li>
+      <li>While the line is open, your voice goes to OpenAI. So do the session’s title, a short summary of it, its open requests, Claude’s answers, and up to 64 lines of its recent conversation. That includes what you typed while the line was closed. <a href="https://github.com/getLiveBridge/LiveBridge/blob/main/docs/privacy.md">Privacy</a> has the full list.</li>
+      <li>Any sound that is loud enough opens the line, a TV included.</li>
+      <li>The voice decides when to hand something over, so words that you did not mean as a request can reach Claude.</li>
       <li>The voice can say that it is looking and pass nothing on. It can stay silent when an answer arrives; a sound then tells you that the answer waits.</li>
       <li>It may not mention that Claude waits for a permission, and it never answers one. You do that in Claude Code.</li>
+      <li>Where an organization manages Claude Code, Team and Enterprise sign-ins included, nothing in LiveBridge tells you that a permission prompt waits. Some managed settings keep its plugin from loading.</li>
       <li>It is unofficial: not affiliated with, endorsed by or supported by Anthropic or OpenAI. It uses codex’s experimental realtime API, and a codex release can break it.</li>
     </ul>
     <p>The <a href="https://github.com/getLiveBridge/LiveBridge/blob/main/docs/known-limitations.md">known limitations</a> have the details.</p>
