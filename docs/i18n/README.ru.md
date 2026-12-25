@@ -268,19 +268,18 @@ LiveBridge обновляет себя и свой мод, когда вы на�
 
 ## Чем LiveBridge отличается
 
-Говорить с Claude голосом можно несколькими способами. По состоянию на 2026-12-11:
+Говорить с Claude голосом можно несколькими способами. По состоянию на 2026-12-25:
 
 - **`/voice` в Claude Code** — это диктовка: ваша речь на лету превращается в текст в поле ввода и
   уходит Claude так же, как набранный промпт. Он работает в Claude Code CLI на macOS, Linux и
   Windows и в расширении для VS Code, со входом через claude.ai
   ([документация Claude Code](https://code.claude.com/docs/en/voice-dictation)).
-- **Голосовой режим Claude**, разговор с Claude голосом, есть в чате приложений Claude; справочная
-  статья Anthropic говорит, что в Claude Code и Cowork доступна диктовка, но не голосовой режим
-  ([справка Anthropic](https://support.claude.com/en/articles/11101966-use-voice-mode),
-  прочитано 2026-12-11). С 2026-12-07 пользователи сообщают о голосовом звонке на вкладке Code
-  настольного приложения Claude
-  ([anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)),
-  который эта статья пока не описывает.
+- **Голосовой режим Claude**, разговор с Claude голосом, есть в чате приложений Claude. У Claude Code
+  есть свой голосовой звонок, в публичной бете на планах Pro, Max, Ultra и Team: там, где видна
+  кнопка **Talk to Claude**, то есть на вкладке Code настольного приложения или в облачной сессии на
+  claude.ai/code либо в мобильном приложении, Claude отвечает вслух и передаёт ваши просьбы в сессию
+  ([документация Claude Code](https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call),
+  [справка Anthropic](https://support.claude.com/en/articles/11101966-use-voice-mode)).
 - **Голосовые инструменты сообщества** для Claude Code бывают нескольких видов: надстройки для
   диктовки, чтение ответов Claude вслух, двусторонние голосовые циклы и мосты к телефону.
 

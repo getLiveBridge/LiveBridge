@@ -293,20 +293,19 @@ main. [Désinstallation](guide.fr.md#désinstallation) couvre l'élément de men
 
 ## Comparaison
 
-Il existe plusieurs façons d'utiliser votre voix avec Claude. Au 2026-12-11 :
+Il existe plusieurs façons d'utiliser votre voix avec Claude. Au 2026-12-25 :
 
 - **Le `/voice` de Claude Code** est une dictée : votre parole est transcrite en direct dans la
   zone de saisie du prompt, et part à Claude comme le ferait un prompt tapé. Il fonctionne dans la
   CLI Claude Code sur macOS, Linux et Windows et dans l'extension VS Code, avec une connexion
   claude.ai ([documentation de Claude Code](https://code.claude.com/docs/en/voice-dictation)).
 - **Le mode vocal de Claude**, une conversation parlée avec Claude, se trouve dans le chat des
-  applications Claude ; l'article d'aide d'Anthropic indique que dans Claude Code et Cowork, la
-  dictée est disponible mais pas le mode vocal
-  ([aide Anthropic](https://support.claude.com/en/articles/11101966-use-voice-mode), consulté le
-  2026-12-11). Depuis le 2026-12-07, des utilisateurs signalent un appel vocal dans l'onglet Code
-  de l'application de bureau Claude
-  ([anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)), que
-  cet article ne décrit pas encore.
+  applications Claude. Claude Code a son propre appel vocal, en bêta publique avec les forfaits Pro,
+  Max, Ultra et Team : là où vous voyez le bouton **Talk to Claude**, dans l'onglet Code de
+  l'application de bureau ou dans une session cloud sur claude.ai/code ou dans l'application mobile,
+  Claude répond à voix haute et transmet vos demandes à la session
+  ([documentation de Claude Code](https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call),
+  [aide Anthropic](https://support.claude.com/en/articles/11101966-use-voice-mode)).
 - **Les outils vocaux communautaires** pour Claude Code sont de plusieurs sortes : interfaces de
   dictée, lecture à voix haute des réponses de Claude, boucles vocales bidirectionnelles et
   passerelles téléphoniques.

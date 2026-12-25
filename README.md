@@ -268,18 +268,18 @@ clone and the steps by hand.
 
 ## How LiveBridge compares
 
-There are several ways to use your voice with Claude. As of 2026-12-11:
+There are several ways to use your voice with Claude. As of 2026-12-25:
 
 - **Claude Code's `/voice`** is dictation: your speech is transcribed live into the prompt input,
   and goes to Claude as a typed prompt would. It runs in the Claude Code CLI on macOS, Linux and
   Windows and in the VS Code extension, with a claude.ai sign-in
   ([Claude Code docs](https://code.claude.com/docs/en/voice-dictation)).
-- **Claude's voice mode**, a spoken conversation with Claude, is in the Claude apps' chat;
-  Anthropic's help article says that in Claude Code and Cowork, dictation is available but voice
-  mode is not ([Anthropic help](https://support.claude.com/en/articles/11101966-use-voice-mode),
-  read 2026-12-11). Since 2026-12-07, users have reported a voice call in the Claude desktop app's
-  Code tab ([anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)),
-  which that article does not describe yet.
+- **Claude's voice mode**, a spoken conversation with Claude, is in the Claude apps' chat. Claude
+  Code has a voice call of its own, in public beta on the Pro, Max, Ultra and Team plans: where you
+  see the **Talk to Claude** button, in the desktop app's Code tab or in a cloud session at
+  claude.ai/code or in the mobile app, Claude answers out loud and passes your requests to the
+  session ([Claude Code docs](https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call),
+  [Anthropic help](https://support.claude.com/en/articles/11101966-use-voice-mode)).
 - **Community voice tools** for Claude Code come in several kinds: dictation front-ends,
   read-aloud of Claude's answers, two-way voice loops and phone bridges.
 

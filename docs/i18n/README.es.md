@@ -281,20 +281,19 @@ Homebrew, un clon del repositorio y los pasos a mano.
 
 ## Cómo se compara LiveBridge
 
-Hay varias formas de usar la voz con Claude. A fecha de 2026-12-11:
+Hay varias formas de usar la voz con Claude. A fecha de 2026-12-25:
 
 - **El `/voice` de Claude Code** es dictado: lo que dices se transcribe en directo en la entrada del
   prompt y llega a Claude como lo haría un prompt escrito. Funciona en la CLI de Claude Code en
   macOS, Linux y Windows y en la extensión de VS Code, con un inicio de sesión de claude.ai
   ([documentación de Claude Code](https://code.claude.com/docs/en/voice-dictation)).
 - **El modo de voz de Claude**, una conversación hablada con Claude, está en el chat de las
-  aplicaciones de Claude; el artículo de ayuda de Anthropic dice que en Claude Code y Cowork el
-  dictado está disponible pero el modo de voz no
-  ([ayuda de Anthropic](https://support.claude.com/en/articles/11101966-use-voice-mode), leído el
-  2026-12-11). Desde el 2026-12-07, hay usuarios que informan de una llamada de voz en la pestaña
-  Code de la aplicación de escritorio de Claude
-  ([anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)), que
-  ese artículo aún no describe.
+  aplicaciones de Claude. Claude Code tiene su propia llamada de voz, en beta pública en los planes
+  Pro, Max, Ultra y Team: donde veas el botón **Talk to Claude**, en la pestaña Code de la
+  aplicación de escritorio o en una sesión en la nube en claude.ai/code o en la aplicación móvil,
+  Claude responde en voz alta y pasa tus peticiones a la sesión
+  ([documentación de Claude Code](https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call),
+  [ayuda de Anthropic](https://support.claude.com/en/articles/11101966-use-voice-mode)).
 - **Las herramientas de voz de la comunidad** para Claude Code son de varios tipos: interfaces de
   dictado, lectura en voz alta de las respuestas de Claude, bucles de voz bidireccionales y puentes
   telefónicos.

@@ -161,10 +161,10 @@ LiveBridge 只在你点击 **Install** 时更新自身和模组，从不自行�
 
 ## 与其他方式比较
 
-用语音与 Claude 交流有好几种方式。截至 2026-12-11：
+用语音与 Claude 交流有好几种方式。截至 2026-12-25：
 
 - **Claude Code 的 `/voice`** 是听写：你的话会实时转写到提示输入框中，像键入的提示一样发给 Claude。它可在 macOS、Linux 和 Windows 上的 Claude Code CLI 以及 VS Code 扩展中使用，需要用 claude.ai 账号登录（[Claude Code 文档](https://code.claude.com/docs/en/voice-dictation)）。
-- **Claude 的语音模式**，即与 Claude 的口语对话，位于 Claude 应用的聊天中；Anthropic 的帮助文章说，在 Claude Code 和 Cowork 中可以使用听写，但没有语音模式（[Anthropic 帮助](https://support.claude.com/en/articles/11101966-use-voice-mode)，2026-12-11 查阅）。自 2026-12-07 起，有用户报告在 Claude 桌面应用的 Code 标签页中出现了语音通话（[anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)），那篇文章尚未提及。
+- **Claude 的语音模式**，即与 Claude 的口语对话，位于 Claude 应用的聊天中。Claude Code 有自己的语音通话，目前在 Pro、Max、Ultra 和 Team 套餐上公开测试：在桌面应用的 Code 标签页，或在 claude.ai/code 或移动应用的云端会话中，只要看到 **Talk to Claude** 按钮，就可以通话，Claude 会出声回答，并把你的请求交给会话（[Claude Code 文档](https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call)、[Anthropic 帮助](https://support.claude.com/en/articles/11101966-use-voice-mode)）。
 - **社区的 Claude Code 语音工具**有好几类：听写前端、朗读 Claude 的答复、双向语音循环，以及电话桥接。
 
 LiveBridge 做什么（以其代码实际所做的为准）：
