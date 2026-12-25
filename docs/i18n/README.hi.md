@@ -265,18 +265,18 @@ local network पर devices खोज सकता है। voice line को 
 
 ## LiveBridge की तुलना
 
-Claude के साथ अपनी आवाज़ इस्तेमाल करने के कई तरीके हैं। 2026-12-11 तक:
+Claude के साथ अपनी आवाज़ इस्तेमाल करने के कई तरीके हैं। 2026-12-25 तक:
 
 - **Claude Code का `/voice`** डिक्टेशन है: आपकी बोली live transcribe होकर prompt input में जाती है,
   और Claude तक वैसे ही जाती है जैसे टाइप किया हुआ prompt। यह macOS, Linux और Windows पर Claude Code
   CLI में और VS Code extension में, claude.ai sign-in के साथ चलता है
   ([Claude Code docs](https://code.claude.com/docs/en/voice-dictation))।
-- **Claude का voice mode**, यानी Claude के साथ बोलकर बातचीत, Claude apps की chat में है; Anthropic का
-  help article कहता है कि Claude Code और Cowork में डिक्टेशन उपलब्ध है पर voice mode नहीं
-  ([Anthropic help](https://support.claude.com/en/articles/11101966-use-voice-mode), 2026-12-11 को
-  पढ़ा गया)। 2026-12-07 से users ने Claude desktop app के Code tab में voice call की रिपोर्ट की है
-  ([anthropics/claude-code#111520](https://github.com/anthropics/claude-code/issues/111520)), जिसका
-  वह article अभी वर्णन नहीं करता।
+- **Claude का voice mode**, यानी Claude के साथ बोलकर बातचीत, Claude apps की chat में है। Claude Code की
+  अपनी voice call है, जो Pro, Max, Ultra और Team plans पर public beta में है: desktop app के Code tab में,
+  या claude.ai/code या mobile app की cloud session में, जहाँ आपको **Talk to Claude** button दिखे, वहाँ
+  Claude बोलकर जवाब देता है और आपके अनुरोध session तक पहुँचाता है
+  ([Claude Code docs](https://code.claude.com/docs/en/desktop#talk-to-claude-in-a-voice-call),
+  [Anthropic help](https://support.claude.com/en/articles/11101966-use-voice-mode))।
 - Claude Code के लिए **community voice tools** कई तरह के हैं: डिक्टेशन front-ends, Claude के जवाब
   ज़ोर से पढ़ने वाले tools, two-way voice loops और phone bridges।
 
