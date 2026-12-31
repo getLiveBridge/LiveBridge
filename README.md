@@ -430,8 +430,9 @@ wire between the mod and the app, and the message flows;
 
 ## Roadmap and help wanted
 
-LiveBridge today is one Mac app, one worker (Claude Code) and one voice provider (codex on a
-ChatGPT login). The three meet at narrow seams, and each direction below is open to
+LiveBridge today has a Mac app, a Claude Code mod, an experimental
+[Codex CLI worker](workers/codex/README.md) and one voice provider (codex on a
+ChatGPT login). Each direction below is open to
 contributors. Issues for them carry the
 [help wanted](https://github.com/getLiveBridge/LiveBridge/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
 label; [CONTRIBUTING.md](CONTRIBUTING.md#where-to-start) points to the files to read first.
@@ -440,7 +441,7 @@ label; [CONTRIBUTING.md](CONTRIBUTING.md#where-to-start) points to the files to 
   macOS. The wire between the mod and the app is portable; the mod finds the app by a macOS
   socket path and opens it with macOS's `open`, so a port needs an app for the new platform that
   speaks the same wire, and a change to how the mod finds and opens it.
-- **Other agents as the worker**, such as Codex CLI, Hermes Agent or Gemini CLI: each needs its
+- **Other agents as the worker**, such as Hermes Agent or Gemini CLI: each needs its
   own adapter that speaks the same wire as the Claude Code mod.
 - **Other voice providers**, such as the OpenAI Realtime API with your own API key or Google's
   Gemini Live API: each would be another implementation of the app's realtime protocol.
