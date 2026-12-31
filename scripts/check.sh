@@ -26,6 +26,7 @@ sh scripts/tests/ci-documents-only.test.sh
 sh scripts/tests/codex-watch.test.sh
 # The audio page's pure modules (voice detection, pre-roll and catch-up).
 node --test 'app/Tests/AudioJSTests/*.test.mjs'
+node --test workers/codex/worker.test.mjs
 
 # The mod's pure modules and their unit tests, with its dev dependencies (plugin/package.json),
 # installed again whenever the lockfile is newer than the last install.
